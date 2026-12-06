@@ -1,0 +1,28 @@
+{
+  "name": "tradewars",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "dev:lan": "vite --host",
+    "backend": "convex dev",
+    "build": "vite build",
+    "preview": "vite preview",
+    "create-teams": "node scripts/create-teams.mjs"
+  },
+  "dependencies": {
+    "@convex-dev/auth": "^2.1.0",
+    "@fontsource/inter": "^5.3.0",
+    "@fontsource/rajdhani": "^5.3.0",
+    "convex": "^1.51.1",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^4.3.1",
+    "typescript": "^5.9.3",
+    "vite": "^5.4.0",
+    "vite-plugin-singlefile": "^2.3.4"
+  }
+}

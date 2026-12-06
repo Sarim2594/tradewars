@@ -1,0 +1,187 @@
+import { useMemo, useState } from 'react';
+import { rpc } from './backend';
+import { useGame, useNow, useRingTotal } from './useGame';
+import { phase, fmt } from './util';
+import { Ring, Pips, Logo, Toast, useCountUp, useFlash } from './ui';
+import History, { Pct, pct } from './History';
+
+export default function Dashboard({ onLogout }) {
+  const { data, error, reload, offset } = useGame(true);
+  const now = useNow(offset);
+  const [companyId, setCompanyId] = useState('');
+  const [side, setSide] = useState('buy');
+  const [amount, setAmount] = useState('');
+  const [custom, setCustom] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState(null);
+
+  const v = useMemo(() => {
+    if (!data) return null;
+    const owned = Object.fromEntries(data.holdings.map((h) => [h.company_id, h.shares]));
+    const rows = data.companies.map((c) => {
+      const shares = owned[c.id] || 0;
+      const change = c.prev_price > 0 ? (c.price / c.prev_price - 1) * 100 : 0;
+      return { ...c, shares, value: shares * c.price, change };
+    });
+    const holdingsValue = rows.reduce((s, r) => s + r.value, 0);
+    const cash = Number(data.team.cash);
+    const rt = data.trades.filter((t) => t.round === data.game.round);
+    return { rows, holdingsValue, cash, total: cash + holdingsValue, start: Number(data.game.starting_cash),
+      bought: rt.some((t) => t.side === 'buy'), sold: rt.some((t) => t.side === 'sell'), roundTrades: rt };
+  }, [data]);
+
+  const flash = useFlash(v ? v.rows : []);
+  const shown = useCountUp(v ? v.total : 0);
+  const ph = data ? phase(data.game, now) : { remaining: 0 };
+  const ringTotal = useRingTotal(data ? data.game.round : 0, ph.remaining);
+
+  if (!data || !v) return <div className="center">{error ? `Connection problem: ${error}` : 'Loading…'}</div>;
+
+  const { game, team, companies } = data;
+  const company = v.rows.find((r) => String(r.id) === String(companyId));
+  const amt = Number(amount);
+  const priced = company && company.price > 0;
+  const n = priced && amt > 0 ? Math.floor(amt / company.price) : 0;
+  const cost = priced ? n * company.price : 0;
+  const nameOf = (id) => companies.find((c) => c.id === id)?.name || '';
+  const profit = v.total - v.start;
+  const signed = (x) => `${x >= 0 ? '+' : '-'}${fmt(Math.abs(x))}`;
+  const resByRound = Object.fromEntries(data.results.map((r) => [r.round, Number(r.total)]));
+  const baseRound = game.status === 'open' ? game.round - 1 : game.round;
+  const baseTotal = baseRound >= 1 ? resByRound[baseRound] : null;
+  const xp = Math.max(0, Math.min(100, (v.total / (v.start * 2)) * 100));
+
+  async function submit() {
+    setBusy(true); setMsg(null);
+    const { data: res, error } = await rpc('place_order', { p_company: company.id, p_side: side, p_amount: amt });
+    setBusy(false);
+    if (error) setMsg({ type: 'err', text: error.message });
+    else {
+      setMsg({ type: 'ok', text: `${side === 'buy' ? 'Bought' : 'Sold'} ${res.shares} share${res.shares > 1 ? 's' : ''} for ${fmt(res.cost)}` });
+      setAmount(''); setCustom(''); reload();
+    }
+  }
+
+  // p is a fraction of cash (buy) or of the shares held (sell); always whole shares.
+  function quick(p) {
+    if (!priced) return;
+    const k = side === 'buy' ? Math.floor((v.cash * p) / company.price) : Math.floor(company.shares * p);
+    setAmount(String(k * company.price));
+  }
+  function onCustom(e) {
+    setCustom(e.target.value);
+    const p = Number(e.target.value);
+    if (p > 0 && p <= 100) quick(p / 100);
+  }
+
+  const chip = game.round === 0 ? null
+    : v.bought && v.sold ? ['Bought and sold this round', 'mix']
+    : v.bought ? ['Bought this round', 'buy'] : v.sold ? ['Sold this round', 'sell']
+    : ['Holding: no trades yet', 'hold'];
+  const canSubmit = ph.open && company && n >= 1 && !busy && (side === 'buy' ? cost <= v.cash : n <= company.shares);
+
+  return (
+    <div className="app">
+      <header className="bar">
+        <div className="brand"><Logo /> TRADE<span>WARS</span></div>
+        <button className="btn ghost sm" onClick={onLogout}>Log out</button>
+      </header>
+
+      <section className={`hero card ${ph.key}`}>
+        <div>
+          <span className="label">Team</span>
+          <h1 className="teamname">{team.name}</h1>
+          <Pips game={game} />
+          <div className="phase">{ph.label}</div>
+          {chip && <span className={`chip ${chip[1]}`}>{chip[0]}</span>}
+        </div>
+        {ph.key === 'open' ? <Ring remaining={ph.remaining} total={ringTotal} />
+          : <div className="ring lg idle"><div className="ring-t small-t">{ph.key === 'finished' ? 'FINAL' : 'STANDBY'}</div></div>}
+      </section>
+
+      {game.headline && (
+        <section className="news" key={game.headline}>
+          <span className="news-tag"><i /> MARKET NEWS</span>
+          <span className="news-text">{game.headline}</span>
+        </section>
+      )}
+      {error && <div className="toast err">Connection problem, retrying… ({error})</div>}
+
+      <section className="score card">
+        <div className="score-main">
+          <span className="label">Portfolio value</span>
+          <b className="big">{fmt(Math.round(shown))}</b>
+          <div className="pills">
+            <span className="pill"><em>Since start</em><Pct v={pct(v.total, v.start)} /><small>{signed(profit)}</small></span>
+            {baseTotal != null && (
+              <span className="pill"><em>Since Round {baseRound}</em><Pct v={pct(v.total, baseTotal)} /><small>{signed(v.total - baseTotal)}</small></span>
+            )}
+          </div>
+          <div className="xp"><div className="xp-fill" style={{ width: `${xp}%` }} /><i title="Starting value" /></div>
+        </div>
+        <div className="tile"><span className="label">Cash</span><b>{fmt(v.cash)}</b></div>
+        <div className="tile"><span className="label">Shares value</span><b>{fmt(v.holdingsValue)}</b></div>
+      </section>
+
+      <div className="layout">
+        <section className="card">
+          <h2 className="h">Market</h2>
+          <div className="scroll">
+            <table className="mkt">
+              <thead><tr><th>Company</th><th>Price</th><th>Change</th><th>Owned</th><th>Value</th></tr></thead>
+              <tbody>
+                {v.rows.map((r) => (
+                  <tr key={r.id} className={`${String(r.id) === String(companyId) ? 'sel' : ''} ${flash[r.id] ? 'f-' + flash[r.id] : ''}`}>
+                    <td><b>{r.name}</b><div className="muted small">{r.sector}</div></td>
+                    <td className="num"><b>{fmt(r.price)}</b></td>
+                    <td className={`num ${r.change > 0 ? 'up' : r.change < 0 ? 'down' : ''}`}>
+                      {r.change > 0 ? '▲' : r.change < 0 ? '▼' : '–'} {Math.abs(r.change).toFixed(1)}%</td>
+                    <td className="num">{r.shares}</td>
+                    <td className="num">{fmt(r.value)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <aside className="ticket card">
+          <h2 className="h">Place an order</h2>
+          <div className="seg">
+            <button className={side === 'buy' ? 'on buy' : ''} onClick={() => setSide('buy')}>Buy</button>
+            <button className={side === 'sell' ? 'on sell' : ''} onClick={() => setSide('sell')}>Sell</button>
+          </div>
+          <label>Company
+            <select value={companyId} onChange={(e) => setCompanyId(e.target.value)}>
+              <option value="">Select a company</option>
+              {v.rows.map((r) => <option key={r.id} value={r.id}>{r.name} ({fmt(r.price)})</option>)}
+            </select>
+          </label>
+          <label>Amount to {side}
+            <input type="number" inputMode="decimal" min="0" value={amount}
+                   onChange={(e) => { setAmount(e.target.value); setCustom(''); }} placeholder="e.g. 100000" />
+          </label>
+          <div className="quick">
+            {[0.25, 0.5, 1].map((p) => (
+              <button key={p} className="btn ghost sm" disabled={!company} onClick={() => { setCustom(''); quick(p); }}>{p === 1 ? 'Max' : `${p * 100}%`}</button>
+            ))}
+            <div className="pct">
+              <input type="number" min="1" max="100" placeholder="Custom" value={custom} disabled={!company} onChange={onCustom} />
+              <span>%</span>
+            </div>
+          </div>
+          {company && amt > 0 && <p className="muted small">{n >= 1 ? `${side === 'buy' ? 'Buys' : 'Sells'} ${n} whole share${n > 1 ? 's' : ''} for ${fmt(cost)}` : `Less than one share (${fmt(company.price)})`}</p>}
+          <button className={`btn ${side === 'buy' ? 'teal' : 'red'}`} disabled={!canSubmit} onClick={submit}>{side === 'buy' ? 'Confirm buy' : 'Confirm sell'}</button>
+          {!ph.open && <p className="muted small">Orders open when a round is running.</p>}
+          <Toast msg={msg} onDone={() => setMsg(null)} />
+          <h2 className="h">This round</h2>
+          {v.roundTrades.length === 0 ? <p className="muted small">No trades yet. Your portfolio carries forward.</p> : (
+            <ul className="log">{v.roundTrades.map((t) => (
+              <li key={t.id}><b className={t.side === 'buy' ? 'up' : 'down'}>{t.side === 'buy' ? 'Bought' : 'Sold'}</b> {t.shares} × {nameOf(t.company_id)} @ {fmt(t.price)}</li>))}</ul>)}
+        </aside>
+      </div>
+
+      <History game={game} rounds={data.rounds} results={data.results} trades={data.trades} total={v.total} start={v.start} />
+    </div>
+  );
+}

@@ -1,0 +1,81 @@
+import { defineSchema, defineTable } from "convex/server";
+import { v } from "convex/values";
+
+// Money is stored as plain numbers with at most 2 decimals (rounded through cents in lib.ts).
+const money = v.number();
+const maybeMoney = v.union(v.number(), v.null());
+
+export default defineSchema({
+  // One row per login. Convex Auth stores the username and password hash in its own components.
+  users: defineTable({ username: v.string() }),
+
+  // A single row holding the state of the competition.
+  game: defineTable({
+    round: v.number(),
+    totalRounds: v.number(),
+    status: v.union(
+      v.literal("not_started"),
+      v.literal("open"),
+      v.literal("closed"),
+      v.literal("finished"),
+    ),
+    headline: v.string(),
+    endsAt: v.union(v.number(), v.null()), // milliseconds since 1970
+    startingCash: money,
+    baselineRound: v.number(),
+    graceSeconds: v.number(),
+  }),
+
+  companies: defineTable({
+    name: v.string(),
+    sector: v.string(),
+    price: maybeMoney, // empty until the admin sets it
+    prevPrice: maybeMoney,
+    startPrice: maybeMoney,
+  }),
+
+  teams: defineTable({
+    userId: v.id("users"),
+    name: v.string(),
+    username: v.string(),
+    cash: money,
+  }).index("by_user", ["userId"]),
+
+  admins: defineTable({ userId: v.id("users") }).index("by_user", ["userId"]),
+
+  holdings: defineTable({
+    teamId: v.id("teams"),
+    companyId: v.id("companies"),
+    shares: v.number(),
+  })
+    .index("by_team_company", ["teamId", "companyId"])
+    .index("by_company", ["companyId"]),
+
+  trades: defineTable({
+    teamId: v.id("teams"),
+    companyId: v.id("companies"),
+    round: v.number(),
+    side: v.union(v.literal("buy"), v.literal("sell")),
+    shares: v.number(),
+    price: money,
+    amount: money,
+  })
+    .index("by_team", ["teamId"])
+    .index("by_company", ["companyId"]),
+
+  rounds: defineTable({
+    round: v.number(),
+    headline: v.string(),
+    startedAt: v.number(),
+  }).index("by_round", ["round"]),
+
+  roundResults: defineTable({
+    teamId: v.id("teams"),
+    round: v.number(),
+    cash: money,
+    holdingsValue: money,
+    total: money,
+  })
+    .index("by_team_round", ["teamId", "round"])
+    .index("by_round", ["round"]),
+});
