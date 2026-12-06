@@ -27,7 +27,7 @@ export default function Login() {
       <form className="card login" onSubmit={submit}>
         <label>Name
           <input value={username} onChange={(e) => setUsername(e.target.value)}
-                 autoCapitalize="none" autoCorrect="off" autoFocus placeholder="Your team name" />
+                 autoCapitalize="none" autoCorrect="off" autoFocus />
         </label>
         <label>Password
           <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} />

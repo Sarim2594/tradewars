@@ -34,7 +34,8 @@ const CALLS = {
   admin_delete_company: ['mutation', api.admin.deleteCompany, (a) => ({ id: String(a.p_id) })],
   admin_reset_game: ['mutation', api.admin.resetGame, () => ({})],
   admin_round_results: ['query', api.admin.roundResults, () => ({})],
-  admin_create_teams: ['action', api.admin.createTeams, (a) => ({ names: a.names })],
+  admin_create_teams: ['action', api.admin.createTeams, (a) => ({ teams: a.teams })],
+  admin_reset_team_password: ['mutation', api.admin.resetTeamPassword, (a) => ({ id: String(a.id), password: a.password })],
   admin_remove_team: ['mutation', api.admin.removeTeam, (a) => ({ id: String(a.id) })],
 };
 
@@ -114,7 +115,7 @@ export function useLeaderboard() {
   return useQuery(api.admin.leaderboard, {}) || [];
 }
 
-// Every team with its login password (admin only).
+// Every team, names only (admin only).
 export function useTeams() {
   if (DEMO) return [];
   return useQuery(api.admin.teams, {}) || [];

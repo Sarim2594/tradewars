@@ -20,16 +20,16 @@ Tools: React (the screens), Convex (database, live updates and logins), Vercel (
    name and password apply at the next admin login, and the admin is logged out on other devices.
 5. Run `npm run dev` and open the address it prints (usually http://localhost:5173).
 6. Log in with the admin name (`admin` unless you set `ADMIN_USERNAME`) and `ADMIN_PASSWORD`.
-7. In the admin panel, under **Teams and logins**, type the team names (one per line) and press **Create teams**. Each team
-   gets its own password: press **Show passwords** to see them, or **Download logins (CSV)** to save them. A wrong team
-   can be removed with **Remove**.
+7. In the admin panel, under **Teams and logins**, type one team per line as `Team name, password` and press
+   **Create teams**. Leave the password off a line and a random one is made. The passwords you just set are listed once
+   in a "save these now" box (with a CSV download). **Reset password** next to a team sets a new one and logs that team
+   out everywhere. **Remove** deletes a team.
 8. Enter a price for every company and press **Apply changes**. Round 1 cannot start until every company has a price.
 
 Teams log in with their team name; capitals, spaces and punctuation do not matter ("Alpha Wolves" = "alphawolves").
-Only the admin can create team logins: nobody can sign up from the website. Team passwords are stored so the admin
-can look them up; the admin password lives in the Convex environment variables
-and is stored in the database only as a secure hash. After 5 wrong passwords in a row a
-login is paused for a minute.
+Only the admin can create team logins: nobody can sign up from the website. Every password (team and admin) is stored
+only as a secure hash, so nobody, not even the admin or whoever runs the Convex dashboard, can read one back. If a team
+forgets its password, use **Reset password**. After 5 wrong passwords in a row a login is paused for a minute.
 
 To see the data, open the Convex dashboard (`npx convex dashboard`): the `teams`, `trades`, `holdings` and other tables
 are there.

@@ -43,8 +43,6 @@ export default defineSchema({
     name: v.string(),
     username: v.string(),
     cash: money,
-    // Kept so the admin can look up and hand out team passwords. Admin passwords are never stored like this.
-    password: v.optional(v.string()),
   }).index("by_user", ["userId"]),
 
   admins: defineTable({ userId: v.id("users") }).index("by_user", ["userId"]),

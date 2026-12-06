@@ -17,7 +17,10 @@ import {
   tradingOpen,
   valueOf,
 } from "./lib";
-import { createLogin, ensureGame } from "./setup";
+import { createLogin, ensureGame, setPassword } from "./setup";
+
+// Shortest password an admin can give a team (the login check itself needs at least 8).
+const MIN_TEAM_PASSWORD = 8;
 
 const clean = (s: string | undefined) => (s ?? "").trim();
 
@@ -80,14 +83,14 @@ export const roundResults = query({
 });
 
 // ---------- Teams and their logins ----------
-// Every team with its login password, so the admin can hand them out.
+// Every team (names only: passwords are stored hashed and can never be read back).
 export const teams = query({
   args: {},
   handler: async (ctx) => {
     if (!(await isAdmin(ctx))) return [];
     const teams = await ctx.db.query("teams").collect();
     return teams
-      .map((t) => ({ id: t._id, name: t.name, username: t.username, password: t.password ?? null }))
+      .map((t) => ({ id: t._id, name: t.name, username: t.username }))
       .sort((a, b) => a.name.localeCompare(b.name));
   },
 });
@@ -104,30 +107,54 @@ export const createTeamLogin = internalMutation({
     if (username === adminUsername()) fail("that name is the admin login");
     const teams = await ctx.db.query("teams").collect();
     if (teams.some((t) => t.username === username)) fail("too similar to an existing team");
-    const userId = await createLogin(ctx, username, password, 10);
+    const userId = await createLogin(ctx, username, password, MIN_TEAM_PASSWORD);
     const game = await requireGame(ctx);
-    await ctx.db.insert("teams", { userId, name, username, cash: game.startingCash, password });
+    await ctx.db.insert("teams", { userId, name, username, cash: game.startingCash });
   },
 });
 
-// Creates one login per team name. Each team starts with the starting cash.
+// Creates one login per team. A team without a password gets a random one.
+// The password is hashed as it is saved. The ones generated here come back once, in this
+// answer, so the admin can pass them on: they cannot be read again afterwards.
 // An action, so that every team is saved on its own: one bad name does not stop the others.
 export const createTeams = action({
-  args: { names: v.array(v.string()) },
-  handler: async (ctx, { names }) => {
+  args: { teams: v.array(v.object({ name: v.string(), password: v.optional(v.string()) })) },
+  handler: async (ctx, { teams }) => {
     await ctx.runQuery(internal.admin.checkAdmin, {});
-    const results: { name: string; ok: boolean; error?: string }[] = [];
-    for (const raw of names) {
-      const name = raw.trim();
+    const results: { name: string; ok: boolean; password?: string; error?: string }[] = [];
+    for (const t of teams) {
+      const name = t.name.trim();
       if (name === "") continue;
+      const password = t.password === undefined || t.password === "" ? newPassword() : t.password;
       try {
-        await ctx.runMutation(internal.admin.createTeamLogin, { name, password: newPassword() });
-        results.push({ name, ok: true });
+        await ctx.runMutation(internal.admin.createTeamLogin, { name, password });
+        results.push({ name, ok: true, password });
       } catch (e: any) {
         results.push({ name, ok: false, error: String(e?.data ?? e?.message ?? e) });
       }
     }
     return results;
+  },
+});
+
+// Sets a new password for a team (a random one if none is given) and logs the team out
+// everywhere, so the old password and any open session stop working at once.
+export const resetTeamPassword = mutation({
+  args: { id: v.string(), password: v.optional(v.string()) },
+  handler: async (ctx, args) => {
+    await requireAdmin(ctx);
+    const id = ctx.db.normalizeId("teams", args.id);
+    const team = id === null ? null : await ctx.db.get("teams", id);
+    if (team === null) fail("Unknown team");
+    const password = args.password === undefined || args.password === "" ? newPassword() : args.password;
+    await setPassword(ctx, team.userId, password, MIN_TEAM_PASSWORD);
+    const sessions = await ctx.runQuery(components.auth.public.listSessions, { userId: team.userId });
+    if (sessions.length > 0) {
+      await ctx.runMutation(components.auth.public.revokeSessions, {
+        sessionIds: sessions.map((s) => s.sessionId),
+      });
+    }
+    return { name: team.name, password };
   },
 });
 

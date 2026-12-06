@@ -15,7 +15,7 @@ export async function ensureGame(ctx: MutationCtx) {
   }
 }
 
-async function setPassword(ctx: MutationCtx, userId: Id<"users">, password: string, minimumLength: number) {
+export async function setPassword(ctx: MutationCtx, userId: Id<"users">, password: string, minimumLength: number) {
   const pw = await ctx.runMutation(components.authPassword.public._internal_dangerous_setPassword, {
     userId,
     password,
@@ -24,8 +24,10 @@ async function setPassword(ctx: MutationCtx, userId: Id<"users">, password: stri
   if (!pw.success) {
     const e = pw.userError;
     if (e.error === "PASSWORD_TOO_SHORT") fail(`The password must be at least ${minimumLength} characters long`);
+    if (e.error === "PASSWORD_TOO_LONG") fail("The password is too long (100 characters at most)");
     if (e.error === "PASSWORD_HAS_SURROUNDING_WHITESPACE") fail("The password cannot start or end with a space");
-    fail(`That password cannot be used (${e.error})`);
+    if (e.error === "PASSWORD_TOO_COMMON") fail("That password is too common. Pick a less guessable one");
+    fail("That password cannot be used");
   }
 }
 
