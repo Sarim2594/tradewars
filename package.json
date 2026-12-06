@@ -8,8 +8,7 @@
     "dev:lan": "vite --host",
     "backend": "convex dev",
     "build": "vite build",
-    "preview": "vite preview",
-    "create-teams": "node scripts/create-teams.mjs"
+    "preview": "vite preview"
   },
   "dependencies": {
     "@convex-dev/auth": "^2.1.0",
@@ -20,6 +19,7 @@
     "react-dom": "^18.3.1"
   },
   "devDependencies": {
+    "@types/node": "^26.6.11",
     "@vitejs/plugin-react": "^4.3.1",
     "typescript": "^5.9.3",
     "vite": "^5.4.0",

@@ -34,13 +34,15 @@ const CALLS = {
   admin_delete_company: ['mutation', api.admin.deleteCompany, (a) => ({ id: String(a.p_id) })],
   admin_reset_game: ['mutation', api.admin.resetGame, () => ({})],
   admin_round_results: ['query', api.admin.roundResults, () => ({})],
+  admin_create_teams: ['action', api.admin.createTeams, (a) => ({ names: a.names })],
+  admin_remove_team: ['mutation', api.admin.removeTeam, (a) => ({ id: String(a.id) })],
 };
 
 export async function rpc(name, args = {}) {
   if (DEMO) return demoClient.rpc(name, args);
   const [kind, fn, toArgs] = CALLS[name];
   try {
-    const data = kind === 'query' ? await convex.query(fn, toArgs(args)) : await convex.mutation(fn, toArgs(args));
+    const data = await convex[kind](fn, toArgs(args));
     return { data, error: null };
   } catch (e) {
     return { data: null, error: { message: errorText(e) } };
@@ -65,6 +67,13 @@ export function useLogin() {
   }
   const { signIn } = useSignInWithUsernamePassword(api.auth);
   return useCallback(async (name, password) => {
+    // If this is the admin name, the server first makes sure the admin login matches the
+    // ADMIN_USERNAME / ADMIN_PASSWORD environment variables on Convex.
+    try {
+      await convex.mutation(api.setup.prepareLogin, { username: name });
+    } catch (e) {
+      return errorText(e);
+    }
     const res = await signIn({ username: slug(name), password });
     if (res.status === 'complete') return null;
     if (res.userError?.error === 'RATE_LIMITED') return 'Too many attempts. Wait a minute and try again.';
@@ -103,6 +112,12 @@ export function useGameData(isTeam) {
 export function useLeaderboard() {
   if (DEMO) return useDemoPoll(async () => (await demoClient.rpc('admin_leaderboard')).data, 1000) || [];
   return useQuery(api.admin.leaderboard, {}) || [];
+}
+
+// Every team with its login password (admin only).
+export function useTeams() {
+  if (DEMO) return [];
+  return useQuery(api.admin.teams, {}) || [];
 }
 
 // Server time minus this device's time, in ms, so every device shows the same countdown.

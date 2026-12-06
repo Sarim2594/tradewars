@@ -1,2 +1,0 @@
-# Put one team name per line (25 to 30 teams). Lines starting with # are ignored.
-test

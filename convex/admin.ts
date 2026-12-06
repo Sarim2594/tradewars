@@ -1,9 +1,11 @@
 import { v } from "convex/values";
-import { components } from "./_generated/api";
+import { components, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
-import { mutation, query, type MutationCtx } from "./_generated/server";
+import { action, internalMutation, internalQuery, mutation, query, type MutationCtx } from "./_generated/server";
 import {
+  adminUsername,
   fail,
+  slug,
   fromCents,
   priceMap,
   requireAdmin,
@@ -14,6 +16,7 @@ import {
   tradingOpen,
   valueOf,
 } from "./lib";
+import { createLogin, ensureGame } from "./setup";
 
 const clean = (s: string | undefined) => (s ?? "").trim();
 
@@ -72,6 +75,87 @@ export const roundResults = query({
       .sort((a, b) => a.team_name.localeCompare(b.team_name) || a.round_no - b.round_no);
   },
 });
+
+// ---------- Teams and their logins ----------
+// Every team with its login password, so the admin can hand them out.
+export const teams = query({
+  args: {},
+  handler: async (ctx) => {
+    await requireAdmin(ctx);
+    const teams = await ctx.db.query("teams").collect();
+    return teams
+      .map((t) => ({ id: t._id, name: t.name, username: t.username, password: t.password ?? null }))
+      .sort((a, b) => a.name.localeCompare(b.name));
+  },
+});
+
+export const checkAdmin = internalQuery({ args: {}, handler: async (ctx) => await requireAdmin(ctx) });
+
+export const createTeamLogin = internalMutation({
+  args: { name: v.string(), password: v.string() },
+  handler: async (ctx, { name, password }) => {
+    await requireAdmin(ctx);
+    await ensureGame(ctx);
+    const username = slug(name);
+    if (username === "") fail("the name needs at least one letter or digit");
+    if (username === adminUsername()) fail("that name is the admin login");
+    const teams = await ctx.db.query("teams").collect();
+    if (teams.some((t) => t.username === username)) fail("too similar to an existing team");
+    const userId = await createLogin(ctx, username, password, 10);
+    const game = await requireGame(ctx);
+    await ctx.db.insert("teams", { userId, name, username, cash: game.startingCash, password });
+  },
+});
+
+// Creates one login per team name. Each team starts with the starting cash.
+// An action, so that every team is saved on its own: one bad name does not stop the others.
+export const createTeams = action({
+  args: { names: v.array(v.string()) },
+  handler: async (ctx, { names }) => {
+    await ctx.runQuery(internal.admin.checkAdmin, {});
+    const results: { name: string; ok: boolean; error?: string }[] = [];
+    for (const raw of names) {
+      const name = raw.trim();
+      if (name === "") continue;
+      try {
+        await ctx.runMutation(internal.admin.createTeamLogin, { name, password: newPassword() });
+        results.push({ name, ok: true });
+      } catch (e: any) {
+        results.push({ name, ok: false, error: String(e?.data ?? e?.message ?? e) });
+      }
+    }
+    return results;
+  },
+});
+
+// Removes a team, its login, its trades and its history.
+export const removeTeam = mutation({
+  args: { id: v.string() },
+  handler: async (ctx, args) => {
+    await requireAdmin(ctx);
+    const id = ctx.db.normalizeId("teams", args.id);
+    const team = id === null ? null : await ctx.db.get("teams", id);
+    if (team === null) return;
+    for (const h of await ctx.db.query("holdings").withIndex("by_team_company", (q) => q.eq("teamId", team._id)).collect()) {
+      await ctx.db.delete("holdings", h._id);
+    }
+    for (const t of await ctx.db.query("trades").withIndex("by_team", (q) => q.eq("teamId", team._id)).collect()) {
+      await ctx.db.delete("trades", t._id);
+    }
+    for (const r of await ctx.db.query("roundResults").withIndex("by_team_round", (q) => q.eq("teamId", team._id)).collect()) {
+      await ctx.db.delete("roundResults", r._id);
+    }
+    await deleteLogin(ctx, team.userId);
+    await ctx.db.delete("teams", team._id);
+  },
+});
+
+// 10 characters without look-alikes (no 0/o, 1/l/i).
+function newPassword() {
+  const alphabet = "abcdefghjkmnpqrstuvwxyz23456789";
+  const bytes = crypto.getRandomValues(new Uint8Array(10));
+  return Array.from(bytes, (b) => alphabet[b % alphabet.length]).join("");
+}
 
 // ---------- Company management ----------
 async function nameTaken(ctx: MutationCtx, name: string, except?: Id<"companies">) {
@@ -252,7 +336,7 @@ export const resetGame = mutation({
   },
 });
 
-async function deleteLogin(ctx: MutationCtx, userId: Id<"users">) {
+export async function deleteLogin(ctx: MutationCtx, userId: Id<"users">) {
   const sessions = await ctx.runQuery(components.auth.public.listSessions, { userId });
   if (sessions.length > 0) {
     await ctx.runMutation(components.auth.public.revokeSessions, {

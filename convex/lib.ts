@@ -8,6 +8,12 @@ export function fail(message: string): never {
   throw new ConvexError(message);
 }
 
+// Same rule as the login screen: "Alpha Wolves" -> alphawolves.
+export const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "");
+
+// The admin login name, from the ADMIN_USERNAME environment variable on Convex (default: admin).
+export const adminUsername = () => slug(process.env.ADMIN_USERNAME ?? "") || "admin";
+
 // Money: work in whole cents so that 0.1 + 0.2 style rounding never creeps in.
 export const toCents = (x: number) => Math.round(x * 100);
 export const fromCents = (c: number) => c / 100;

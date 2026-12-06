@@ -7,7 +7,11 @@ const maybeMoney = v.union(v.number(), v.null());
 
 export default defineSchema({
   // One row per login. Convex Auth stores the username and password hash in its own components.
-  users: defineTable({ username: v.string() }),
+  users: defineTable({
+    username: v.string(),
+    // Admin only: a fingerprint of the ADMIN_USERNAME / ADMIN_PASSWORD it was last set from.
+    adminKey: v.optional(v.string()),
+  }),
 
   // A single row holding the state of the competition.
   game: defineTable({
@@ -39,6 +43,8 @@ export default defineSchema({
     name: v.string(),
     username: v.string(),
     cash: money,
+    // Kept so the admin can look up and hand out team passwords. Admin passwords are never stored like this.
+    password: v.optional(v.string()),
   }).index("by_user", ["userId"]),
 
   admins: defineTable({ userId: v.id("users") }).index("by_user", ["userId"]),

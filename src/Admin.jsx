@@ -4,6 +4,7 @@ import { useGame, useNow, useRingTotal } from './useGame';
 import { phase, fmt } from './util';
 import { Ring, Logo, Confirm, Toast } from './ui';
 import { Pct, pct } from './History';
+import Teams from './Teams.jsx';
 
 export default function Admin({ onLogout }) {
   const { data, error, reload, offset } = useGame(false);
@@ -70,8 +71,8 @@ export default function Admin({ onLogout }) {
 
   function reset() {
     setAsk({ title: 'Reset the whole game?', cta: 'Reset everything', danger: true, word: 'RESET',
-      body: 'This deletes every team and its login, all trades, holdings, round history and headlines. Only the companies stay, with their names and sectors. Prices are cleared too, and you must enter them again before Round 1 can start. New teams start with 1,000,000 each. To run again, list the new teams in teams.txt and run npm run create-teams. The admin login is kept. Export the results first if you need them.',
-      action: () => call('admin_reset_game', {}, 'Everything was reset: all teams and all prices are cleared. Enter the prices, then create the new teams.') });
+      body: 'This deletes every team and its login, all trades, holdings, round history and headlines. Only the companies stay, with their names and sectors. Prices are cleared too, and you must enter them again before Round 1 can start. The admin login is kept. To run again, create the new teams in the Teams section; each starts with the starting cash. Export the results first if you need them.',
+      action: () => call('admin_reset_game', {}, 'Everything was reset: all teams and all prices are cleared. Enter the prices, then create the new teams below.') });
   }
 
   async function exportCsv() {
@@ -175,6 +176,8 @@ export default function Admin({ onLogout }) {
         </section>
 
       </div>
+
+      <Teams onMsg={setMsg} onAsk={setAsk} />
 
       <section className="card rank">
           <h2 className="h">Rankings <span className="muted small">admin only · {board.length} {board.length === 1 ? 'team' : 'teams'}</span></h2>

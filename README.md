@@ -14,17 +14,21 @@ Tools: React (the screens), Convex (database, live updates and logins), Vercel (
    then asks for a project name (for example `tradewars`). It uploads the backend in the `convex/` folder, writes the
    project address into `.env.local`, and keeps running: **leave this terminal open** while you work. Every change in
    `convex/` is uploaded automatically.
-4. Open a second terminal. Edit `teams.txt`: one team name per line. For a test, use 3 or 4 names.
-5. Run `npm run create-teams`. It sets up the game and the 10 starting companies, creates the `admin` login and one login
-   per team, all stored in Convex, and writes `credentials.csv` with each name and password. Keep this file private.
-   Running it again only adds teams that do not exist yet, and writes the new passwords to `credentials-2.csv`, and so on,
-   so earlier passwords are never overwritten.
-6. Run `npm run dev` and open the address it prints (usually http://localhost:5173).
-7. Log in as `admin` with the password from `credentials.csv`. In the admin panel enter a price for every company and
-   press **Apply changes**. Round 1 cannot start until every company has a price.
+4. Set the admin login. In the Convex dashboard (`npx convex dashboard`) open **Settings > Environment Variables** and add
+   `ADMIN_PASSWORD` (at least 8 characters) and, if you want a name other than `admin`, `ADMIN_USERNAME`. Or, in a
+   second terminal: `npx convex env set ADMIN_PASSWORD "your-password"`. To change them later, edit the variables: the new
+   name and password apply at the next admin login, and the admin is logged out on other devices.
+5. Run `npm run dev` and open the address it prints (usually http://localhost:5173).
+6. Log in with the admin name (`admin` unless you set `ADMIN_USERNAME`) and `ADMIN_PASSWORD`.
+7. In the admin panel, under **Teams and logins**, type the team names (one per line) and press **Create teams**. Each team
+   gets its own password: press **Show passwords** to see them, or **Download logins (CSV)** to save them. A wrong team
+   can be removed with **Remove**.
+8. Enter a price for every company and press **Apply changes**. Round 1 cannot start until every company has a price.
 
 Teams log in with their team name; capitals, spaces and punctuation do not matter ("Alpha Wolves" = "alphawolves").
-Only `npm run create-teams` can create logins: nobody can sign up from the website. After 5 wrong passwords in a row a
+Only the admin can create team logins: nobody can sign up from the website. Team passwords are stored so the admin
+can look them up; the admin password lives in the Convex environment variables
+and is stored in the database only as a secure hash. After 5 wrong passwords in a row a
 login is paused for a minute.
 
 To see the data, open the Convex dashboard (`npx convex dashboard`): the `teams`, `trades`, `holdings` and other tables
@@ -40,7 +44,7 @@ are there.
 
 `npx convex dev` uses a *development* backend. The live site uses a separate *production* backend with its own data and logins.
 
-1. Put the project on **GitHub** (`.env.local` and `credentials*.csv` are ignored automatically, so they stay private).
+1. Put the project on **GitHub** (`.env.local` is ignored automatically, so it stays private).
 2. In the Convex dashboard, open your project, switch to **Production**, go to Settings and create a **Production deploy key**.
 3. Make a free **Vercel** account and choose Add New > Project, then import the repository.
 4. In the Vercel project settings:
@@ -48,7 +52,10 @@ are there.
    - Environment variable: `CONVEX_DEPLOY_KEY` = the deploy key from step 2.
 5. Press Deploy. This uploads the backend to Convex production and builds the site. Vercel gives a link like
    `tradewars.vercel.app`.
-6. Create the logins for the live site: `npm run create-teams -- --prod`. Use the passwords from the new CSV it writes.
+6. Set the admin login for the live site: in the Convex dashboard switch to **Production** and add `ADMIN_PASSWORD`
+   (and `ADMIN_USERNAME` if wanted) under Settings > Environment Variables, or run
+   `npx convex env set --prod ADMIN_PASSWORD "your-password"`. Share them with the admin, who then creates the teams in
+   the admin panel of the live site. Production and the test backend have separate variables.
 7. After any code change, push to GitHub and Vercel redeploys by itself.
 
 ## Running a round (admin)
@@ -61,7 +68,7 @@ then press Start round. Teams that do nothing keep the same portfolio automatica
 
 - **Reset whole game** (type RESET to confirm) deletes every team and its login, all trades, holdings, round history and
   headlines, and clears all prices. Only the companies (names and sectors) stay. The admin login is kept. To run again:
-  enter a price for every company, put the new team names in `teams.txt` and run `npm run create-teams` (add `-- --prod` for the live site). Every new team
+  enter a price for every company, create the new teams in the admin panel. Every new team
   starts with 1,000,000 cash, so every portfolio value starts at 1,000,000.
 - Click **Export results (CSV)** before a reset: it saves the final ranking and every team's value after each round.
 - Each team's dashboard shows % change since the start and since the last round, plus a round-by-round table.
@@ -72,4 +79,4 @@ then press Start round. Teams that do nothing keep the same portfolio automatica
 - Do a full mock event with several phones and laptops on the venue Wi-Fi. Keep mobile data as backup.
 - Use Reset after the mock event so the real event starts clean.
 - Starting cash (default 1,000,000), the number of rounds and the starting companies are in `convex/lib.ts`
-  (`DEFAULT_GAME`, `DEFAULT_COMPANIES`). They are used the first time `npm run create-teams` runs.
+  (`DEFAULT_GAME`, `DEFAULT_COMPANIES`). They are used the first time the admin logs in.

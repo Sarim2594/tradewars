@@ -1,91 +1,92 @@
 import { v } from "convex/values";
-import { components, internal } from "./_generated/api";
-import { internalAction, internalMutation } from "./_generated/server";
-import { DEFAULT_COMPANIES, DEFAULT_GAME, fail, getGame } from "./lib";
-
-// These functions are internal: only `npm run create-teams` (through the Convex CLI) can call them.
+import { components } from "./_generated/api";
+import type { Id } from "./_generated/dataModel";
+import { mutation, type MutationCtx } from "./_generated/server";
+import { DEFAULT_COMPANIES, DEFAULT_GAME, adminUsername, fail, getGame, slug } from "./lib";
 
 // Creates the game row and the starting companies the first time. Safe to run again.
-export const init = internalMutation({
-  args: {},
-  handler: async (ctx) => {
-    if ((await getGame(ctx)) !== null) return;
-    await ctx.db.insert("game", DEFAULT_GAME);
-    if ((await ctx.db.query("companies").first()) === null) {
-      for (const [name, sector] of DEFAULT_COMPANIES) {
-        await ctx.db.insert("companies", { name, sector, price: null, prevPrice: null, startPrice: null });
-      }
+export async function ensureGame(ctx: MutationCtx) {
+  if ((await getGame(ctx)) !== null) return;
+  await ctx.db.insert("game", DEFAULT_GAME);
+  if ((await ctx.db.query("companies").first()) === null) {
+    for (const [name, sector] of DEFAULT_COMPANIES) {
+      await ctx.db.insert("companies", { name, sector, price: null, prevPrice: null, startPrice: null });
     }
-  },
-});
+  }
+}
 
-// Creates one login (and its team, or its admin row).
-export const createAccount = internalMutation({
-  args: {
-    username: v.string(),
-    password: v.string(),
-    role: v.union(v.literal("admin"), v.literal("team")),
-    teamName: v.optional(v.string()),
-  },
-  handler: async (ctx, { username, password, role, teamName }) => {
-    const taken = await ctx.runQuery(components.authUsername.public.getUserIdByUsername, { username });
-    if (taken !== null) fail("already exists");
-    if (role === "team") {
-      const sameName = (await ctx.db.query("teams").collect()).some(
-        (t) => t.name.toLowerCase() === (teamName ?? "").toLowerCase(),
-      );
-      if (sameName) fail("a team with that name already exists");
-    }
+async function setPassword(ctx: MutationCtx, userId: Id<"users">, password: string, minimumLength: number) {
+  const pw = await ctx.runMutation(components.authPassword.public._internal_dangerous_setPassword, {
+    userId,
+    password,
+    minimumLength,
+  });
+  if (!pw.success) {
+    const e = pw.userError;
+    if (e.error === "PASSWORD_TOO_SHORT") fail(`The password must be at least ${minimumLength} characters long`);
+    if (e.error === "PASSWORD_HAS_SURROUNDING_WHITESPACE") fail("The password cannot start or end with a space");
+    fail(`That password cannot be used (${e.error})`);
+  }
+}
 
-    const userId = await ctx.db.insert("users", { username });
-    await ctx.runMutation(components.auth.public.markUserIdCreated, { userId });
-    const name = await ctx.runMutation(components.authUsername.public.setUsername, { userId, username });
-    if (!name.success) fail(`invalid username (${name.userError.error})`);
-    const pw = await ctx.runMutation(components.authPassword.public._internal_dangerous_setPassword, {
-      userId,
-      password,
-      minimumLength: 10,
-    });
-    if (!pw.success) fail(`invalid password (${pw.userError.error})`);
+// Creates one login: a user, its username and its password.
+export async function createLogin(
+  ctx: MutationCtx,
+  username: string,
+  password: string,
+  minimumLength: number,
+): Promise<Id<"users">> {
+  const taken = await ctx.runQuery(components.authUsername.public.getUserIdByUsername, { username });
+  if (taken !== null) fail("a login with that name already exists");
+  const userId = await ctx.db.insert("users", { username });
+  await ctx.runMutation(components.auth.public.markUserIdCreated, { userId });
+  const name = await ctx.runMutation(components.authUsername.public.setUsername, { userId, username });
+  if (!name.success) fail(`invalid name (${name.userError.error})`);
+  await setPassword(ctx, userId, password, minimumLength);
+  return userId;
+}
 
-    if (role === "admin") {
+// ---------- The admin login comes from environment variables on Convex ----------
+// ADMIN_USERNAME (optional, default "admin") and ADMIN_PASSWORD (at least 8 characters).
+// Set them in the Convex dashboard (Settings > Environment Variables) or with `npx convex env set`.
+// The login screen calls this just before signing in with the admin name, so a changed
+// variable takes effect at the next admin login. Nothing is changed when they are the same as last time.
+export const prepareLogin = mutation({
+  args: { username: v.string() },
+  handler: async (ctx, args) => {
+    const username = adminUsername();
+    const password = process.env.ADMIN_PASSWORD;
+    if (slug(args.username) !== username) return null;
+    if (!password) fail("The admin login is not set up: add ADMIN_PASSWORD in the Convex environment variables.");
+    await ensureGame(ctx);
+
+    const key = await fingerprint(`${username}
+${password}`);
+    const adminRow = await ctx.db.query("admins").first();
+    const user = adminRow === null ? null : await ctx.db.get("users", adminRow.userId);
+
+    if (user === null) {
+      const userId = await createLogin(ctx, username, password, 8);
       await ctx.db.insert("admins", { userId });
-    } else {
-      const game = await getGame(ctx);
-      await ctx.db.insert("teams", {
-        userId,
-        name: teamName ?? username,
-        username,
-        cash: (game ?? DEFAULT_GAME).startingCash,
-      });
+      await ctx.db.patch("users", userId, { adminKey: key });
+      return null;
     }
+    if (user.adminKey === key) return null; // unchanged
+
+    // The name or password changed: update the login and sign the admin out everywhere else.
+    const renamed = await ctx.runMutation(components.authUsername.public.setUsername, { userId: user._id, username });
+    if (!renamed.success) fail(`ADMIN_USERNAME "${username}" is already used by a team. Pick another name.`);
+    await setPassword(ctx, user._id, password, 8);
+    const sessions = await ctx.runQuery(components.auth.public.listSessions, { userId: user._id });
+    if (sessions.length > 0) {
+      await ctx.runMutation(components.auth.public.revokeSessions, { sessionIds: sessions.map((s) => s.sessionId) });
+    }
+    await ctx.db.patch("users", user._id, { username, adminKey: key });
+    return null;
   },
 });
 
-// Sets up the game, then creates every login in the list, one at a time.
-// Returns which ones were created and why the others were skipped.
-export const createAccounts = internalAction({
-  args: {
-    accounts: v.array(
-      v.object({
-        username: v.string(),
-        password: v.string(),
-        role: v.union(v.literal("admin"), v.literal("team")),
-        teamName: v.optional(v.string()),
-      }),
-    ),
-  },
-  handler: async (ctx, { accounts }) => {
-    await ctx.runMutation(internal.setup.init, {});
-    const results: { username: string; ok: boolean; error?: string }[] = [];
-    for (const account of accounts) {
-      try {
-        await ctx.runMutation(internal.setup.createAccount, account);
-        results.push({ username: account.username, ok: true });
-      } catch (e: any) {
-        results.push({ username: account.username, ok: false, error: String(e?.data ?? e?.message ?? e) });
-      }
-    }
-    return results;
-  },
-});
+async function fingerprint(text: string) {
+  const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return Array.from(new Uint8Array(bytes), (b) => b.toString(16).padStart(2, "0")).join("");
+}
