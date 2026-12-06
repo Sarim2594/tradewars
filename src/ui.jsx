@@ -117,3 +117,21 @@ export function Toast({ msg, onDone }) {
   if (!msg) return null;
   return <div className={`toast float ${msg.type}`} role="status">{msg.text}</div>;
 }
+
+// A password box with an eye button to show or hide what is typed.
+export function PasswordInput({ value, onChange, autoFocus, autoComplete = 'off', onKeyDown, id }) {
+  const [shown, setShown] = useState(false);
+  return (
+    <div className="pw">
+      <input id={id} type={shown ? 'text' : 'password'} value={value} onChange={onChange} autoFocus={autoFocus}
+             autoComplete={autoComplete} onKeyDown={onKeyDown} autoCapitalize="none" autoCorrect="off" spellCheck="false" />
+      <button type="button" className="eye" onClick={() => setShown((x) => !x)}
+              aria-label={shown ? 'Hide password' : 'Show password'} title={shown ? 'Hide password' : 'Show password'}>
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z" /><circle cx="12" cy="12" r="3" />
+          {shown && <path d="M3 3l18 18" />}
+        </svg>
+      </button>
+    </div>
+  );
+}

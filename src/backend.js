@@ -34,7 +34,7 @@ const CALLS = {
   admin_delete_company: ['mutation', api.admin.deleteCompany, (a) => ({ id: String(a.p_id) })],
   admin_reset_game: ['mutation', api.admin.resetGame, () => ({})],
   admin_round_results: ['query', api.admin.roundResults, () => ({})],
-  admin_create_teams: ['action', api.admin.createTeams, (a) => ({ teams: a.teams })],
+  admin_create_team: ['mutation', api.admin.createTeam, (a) => ({ name: a.name, password: a.password })],
   admin_reset_team_password: ['mutation', api.admin.resetTeamPassword, (a) => ({ id: String(a.id), password: a.password })],
   admin_remove_team: ['mutation', api.admin.removeTeam, (a) => ({ id: String(a.id) })],
 };

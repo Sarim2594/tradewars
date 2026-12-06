@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useLogin } from './backend';
-import { Logo } from './ui';
+import { Logo, PasswordInput } from './ui';
 
 export default function Login() {
   const [username, setUsername] = useState('');
@@ -30,7 +30,7 @@ export default function Login() {
                  autoCapitalize="none" autoCorrect="off" autoFocus />
         </label>
         <label>Password
-          <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} />
+          <PasswordInput value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" />
         </label>
         {import.meta.env.VITE_DEMO && (
           <div className="toast ok">Preview mode: type any team name, or <b>admin</b>, with any password.</div>
