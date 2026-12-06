@@ -66,10 +66,11 @@ then press Start round. Teams that do nothing keep the same portfolio automatica
 
 ## Reset, history and results
 
-- **Reset whole game** (type RESET to confirm) deletes every team and its login, all trades, holdings, round history and
-  headlines, and clears all prices. Only the companies (names and sectors) stay. The admin login is kept. To run again:
-  enter a price for every company, create the new teams in the admin panel. Every new team
-  starts with 1,000,000 cash, so every portfolio value starts at 1,000,000.
+- **Reset whole game** (type RESET to confirm) is for after a practice run. It clears all prices, rounds, headlines,
+  trades, shares and round history, and gives every team its starting cash back (1,000,000 by default). The teams, their
+  logins and passwords, the admin login, and the company names and sectors are kept, so nobody needs a new password.
+  To start for real: enter a price for every company, press Apply changes, then start Round 1. To get rid of a team,
+  use **Remove** in the Teams section.
 - Click **Export results (CSV)** before a reset: it saves the final ranking and every team's value after each round.
 - Each team's dashboard shows % change since the start and since the last round, plus a round-by-round table.
 - There is a 5-second grace period after the timer reaches zero, so a slow connection does not cost a team its last order.

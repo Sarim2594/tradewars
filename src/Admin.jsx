@@ -71,8 +71,8 @@ export default function Admin({ onLogout }) {
 
   function reset() {
     setAsk({ title: 'Reset the whole game?', cta: 'Reset everything', danger: true, word: 'RESET',
-      body: 'This deletes every team and its login, all trades, holdings, round history and headlines. Only the companies stay, with their names and sectors. Prices are cleared too, and you must enter them again before Round 1 can start. The admin login is kept. To run again, create the new teams in the Teams section; each starts with the starting cash. Export the results first if you need them.',
-      action: () => call('admin_reset_game', {}, 'Everything was reset: all teams and all prices are cleared. Enter the prices, then create the new teams below.') });
+      body: 'Use this after a practice run. It clears all prices, rounds, headlines, trades, shares and round history, and gives every team its starting cash back. Teams, their logins and passwords, and the company names and sectors stay. Enter the prices again before Round 1 can start. Export the results first if you need them.',
+      action: () => call('admin_reset_game', {}, 'Game reset: every team is back to its starting cash and all prices are cleared. Enter the prices, then start Round 1.') });
   }
 
   async function exportCsv() {

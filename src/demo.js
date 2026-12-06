@@ -102,7 +102,7 @@ function rpc(name, a = {}) {
     }
     case 'admin_round_results': return ok(S.results.map((r) => ({ team_name: S.team.name, round_no: r.round, cash: r.cash, holdings_value: r.holdings_value, total: r.total })));
     case 'admin_reset_game':
-      S.trades = []; S.holdings = []; S.results = []; S.rounds = []; S.teamActive = false; S.fresh = true;
+      S.trades = []; S.holdings = []; S.results = []; S.rounds = []; S.team.cash = g.starting_cash;
       S.companies.forEach((c) => { c.price = null; c.prev_price = null; c.start_price = null; });
       Object.assign(g, { round: 0, status: 'not_started', headline: '', ends_at: null, baseline_round: -1 });
       return ok();

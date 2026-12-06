@@ -5,6 +5,7 @@ import { action, internalMutation, internalQuery, mutation, query, type Mutation
 import {
   adminUsername,
   fail,
+  isAdmin,
   slug,
   fromCents,
   priceMap,
@@ -41,10 +42,12 @@ export const extendRound = mutation({
 });
 
 // Cash plus the current value of shares held, best first.
+// Live queries return an empty list (instead of an error) when the caller is not an admin,
+// e.g. for a moment while the admin is logging out.
 export const leaderboard = query({
   args: {},
   handler: async (ctx) => {
-    await requireAdmin(ctx);
+    if (!(await isAdmin(ctx))) return [];
     const prices = await priceMap(ctx);
     const teams = await ctx.db.query("teams").collect();
     const rows = [];
@@ -81,7 +84,7 @@ export const roundResults = query({
 export const teams = query({
   args: {},
   handler: async (ctx) => {
-    await requireAdmin(ctx);
+    if (!(await isAdmin(ctx))) return [];
     const teams = await ctx.db.query("teams").collect();
     return teams
       .map((t) => ({ id: t._id, name: t.name, username: t.username, password: t.password ?? null }))
@@ -309,7 +312,9 @@ export const closeRound = mutation({
   },
 });
 
-// Wipes all team data and history. Companies keep their names and sectors; prices are cleared.
+// Starts the competition over, e.g. after a practice run.
+// Kept: the teams (names and logins, so everyone stays logged in), the admin login, and the companies' names and sectors.
+// Cleared: prices, rounds, headlines, trades, shares and round history. Every team gets the starting cash back.
 export const resetGame = mutation({
   args: {},
   handler: async (ctx) => {
@@ -318,10 +323,8 @@ export const resetGame = mutation({
     for (const table of ["roundResults", "rounds", "trades", "holdings"] as const) {
       for (const row of await ctx.db.query(table).collect()) await ctx.db.delete(table, row._id);
     }
-    // Remove every team, including its login. The admin login is kept.
     for (const team of await ctx.db.query("teams").collect()) {
-      await deleteLogin(ctx, team.userId);
-      await ctx.db.delete("teams", team._id);
+      await ctx.db.patch("teams", team._id, { cash: game.startingCash });
     }
     for (const c of await ctx.db.query("companies").collect()) {
       await ctx.db.patch("companies", c._id, { price: null, prevPrice: null, startPrice: null });
