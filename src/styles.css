@@ -1,10 +1,10 @@
 :root { color-scheme: dark;
   --bg:#12060a; --panel:#220c0f; --panel2:#2e1215; --line:#51201f; --red:#740a08; --red2:#a3140f;
   --gold:#ffb800; --gold2:#ffd36b; --teal:#0096ae; --up:#2be0f4; --down:#ff6f61; --ink:#2a0504; --muted:#cfaead;
-  --disp:'Rajdhani','Segoe UI',system-ui,sans-serif; --body:'Inter','Segoe UI',system-ui,sans-serif; }
+  --disp:'Geist Serif',Georgia,'Times New Roman',serif; --body:'Geist Serif',Georgia,'Times New Roman',serif; }
 * { box-sizing:border-box; }
 html { scroll-padding-top:env(safe-area-inset-top,0px); }
-body { margin:0; padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px); color:#fff;
+body { margin:0; font-synthesis:none; padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px); color:#fff;
   font:15px/1.5 var(--body); min-height:100vh; background:radial-gradient(900px 420px at 50% -80px,#740a08 0%,transparent 70%),var(--bg) fixed; }
 h1,h2 { margin:0; } button { font-family:inherit; }
 .muted { color:var(--muted); } .small { font-size:12.5px; } .up { color:var(--up); } .down { color:var(--down); }
