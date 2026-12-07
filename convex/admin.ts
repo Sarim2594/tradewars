@@ -1,9 +1,11 @@
 import { v } from "convex/values";
-import { components } from "./_generated/api";
+import { components, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
-import { mutation, query, type MutationCtx } from "./_generated/server";
+import { internalMutation, mutation, query, type MutationCtx } from "./_generated/server";
 import {
   adminUsername,
+  checkedMinutes,
+  checkedPrice,
   fail,
   isAdmin,
   slug,
@@ -11,7 +13,6 @@ import {
   priceMap,
   requireAdmin,
   requireGame,
-  round2,
   takeSnapshot,
   toCents,
   tradingOpen,
@@ -39,7 +40,7 @@ export const extendRound = mutation({
     await requireAdmin(ctx);
     const game = await requireGame(ctx);
     if (game.status === "open" && game.endsAt !== null) {
-      await ctx.db.patch("game", game._id, { endsAt: game.endsAt + minutes * 60000 });
+      await ctx.db.patch("game", game._id, { endsAt: game.endsAt + checkedMinutes(minutes) * 60000 });
     }
   },
 });
@@ -169,9 +170,8 @@ export const addCompany = mutation({
     await requireAdmin(ctx);
     const name = clean(args.name);
     if (name === "") fail("Enter a company name");
-    if (!(args.price > 0)) fail("Price must be above zero");
+    const price = checkedPrice(args.price);
     if (await nameTaken(ctx, name)) fail("A company with that name already exists");
-    const price = round2(args.price);
     await ctx.db.insert("companies", {
       name,
       sector: clean(args.sector) || "Other",
@@ -248,7 +248,7 @@ export const setPrices = mutation({
     for (const p of args.prices) {
       const c = companies.find((x) => x._id === p.id);
       if (c === undefined || !(p.price > 0)) continue;
-      c.price = round2(p.price);
+      c.price = checkedPrice(p.price, `The price of ${c.name}`);
       await ctx.db.patch("companies", c._id, { price: c.price });
     }
     // Prices set before Round 1 become the starting prices.
@@ -266,6 +266,7 @@ export const startRound = mutation({
   args: { minutes: v.optional(v.number()) },
   handler: async (ctx, { minutes = 15 }) => {
     await requireAdmin(ctx);
+    checkedMinutes(minutes);
     const game = await requireGame(ctx);
     const now = Date.now();
     if (game.status === "open") {
@@ -317,9 +318,7 @@ export const resetGame = mutation({
   handler: async (ctx) => {
     await requireAdmin(ctx);
     const game = await requireGame(ctx);
-    for (const table of ["roundResults", "rounds", "trades", "holdings"] as const) {
-      for (const row of await ctx.db.query(table).collect()) await ctx.db.delete(table, row._id);
-    }
+    await clearGameRows(ctx);
     for (const team of await ctx.db.query("teams").collect()) {
       await ctx.db.patch("teams", team._id, { cash: game.startingCash });
     }
@@ -333,6 +332,33 @@ export const resetGame = mutation({
       endsAt: null,
       baselineRound: -1,
     });
+  },
+});
+
+// Deletes the game's rows in batches, so a reset works however many trades there are
+// (one Convex transaction can only write about 16,000 documents). Whatever is left
+// is deleted by follow-up runs scheduled right away.
+const RESET_BATCH = 4000;
+const RESET_TABLES = ["holdings", "roundResults", "rounds", "trades"] as const;
+
+async function clearGameRows(ctx: MutationCtx) {
+  let budget = RESET_BATCH;
+  for (const table of RESET_TABLES) {
+    const rows = await ctx.db.query(table).take(budget + 1);
+    const batch = rows.slice(0, budget);
+    for (const row of batch) await ctx.db.delete(table, row._id);
+    budget -= batch.length;
+    if (rows.length > batch.length || budget === 0) {
+      await ctx.scheduler.runAfter(0, internal.admin.continueReset, {});
+      return;
+    }
+  }
+}
+
+export const continueReset = internalMutation({
+  args: {},
+  handler: async (ctx) => {
+    await clearGameRows(ctx);
   },
 });
 

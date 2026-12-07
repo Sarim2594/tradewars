@@ -19,6 +19,21 @@ export const toCents = (x: number) => Math.round(x * 100);
 export const fromCents = (c: number) => c / 100;
 export const round2 = (x: number) => fromCents(toCents(x));
 
+// A share price as stored: rounded to cents, at least 0.01. Anything smaller would round to 0
+// and let a team buy unlimited shares.
+export function checkedPrice(x: number, what = "Price"): number {
+  const price = Number.isFinite(x) ? round2(x) : 0;
+  if (!(price >= 0.01)) fail(`${what} must be at least 0.01`);
+  return price;
+}
+
+// Round lengths in minutes, as typed by the admin.
+export function checkedMinutes(x: number): number {
+  if (!Number.isFinite(x) || x <= 0) fail("Enter the number of minutes (more than 0)");
+  if (x > 24 * 60) fail("A round cannot be longer than 24 hours");
+  return x;
+}
+
 export const DEFAULT_GAME = {
   round: 0,
   totalRounds: 6,

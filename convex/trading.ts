@@ -2,6 +2,8 @@ import { v } from "convex/values";
 import { mutation } from "./_generated/server";
 import { fail, fromCents, getMyTeam, requireGame, toCents, tradingOpen } from "./lib";
 
+const MAX_ORDERS_PER_MINUTE = 20;
+
 // The trade function: all the trading rules live here.
 // Convex runs each mutation as one transaction, so two laptops of the same team
 // placing orders at the same moment are processed one after the other.
@@ -10,6 +12,16 @@ export const placeOrder = mutation({
   handler: async (ctx, { companyId, side, amount }) => {
     const team = await getMyTeam(ctx);
     if (team === null) fail("Only team accounts can trade");
+
+    // At most 20 orders a minute per team, so a script cannot flood the trades table.
+    const recent = await ctx.db
+      .query("trades")
+      .withIndex("by_team", (q) => q.eq("teamId", team._id))
+      .order("desc")
+      .take(MAX_ORDERS_PER_MINUTE);
+    if (recent.length === MAX_ORDERS_PER_MINUTE && Date.now() - recent[MAX_ORDERS_PER_MINUTE - 1]._creationTime < 60_000) {
+      fail("Too many orders. Wait a minute.");
+    }
 
     const game = await requireGame(ctx);
     if (!tradingOpen(game, Date.now())) fail("Trading is closed");
@@ -22,6 +34,7 @@ export const placeOrder = mutation({
     if (!(amount > 0)) fail("Enter an amount");
 
     const priceC = toCents(company.price);
+    if (!(priceC > 0)) fail("This company has no valid price");
     const n = Math.floor(toCents(amount) / priceC);
     if (n < 1) {
       fail(`That amount is less than the price of one share (${company.price.toFixed(2)})`);
