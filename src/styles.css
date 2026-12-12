@@ -94,7 +94,7 @@ td { padding:8px; border-bottom:1px solid var(--line); vertical-align:middle; } 
 .chip::before { content:''; width:8px; height:8px; border-radius:50%; background:var(--muted); }
 .chip.buy::before { background:var(--up); } .chip.sell::before { background:var(--down); } .chip.mix::before { background:var(--gold); }
 .news-tag i { animation:none; } .ring.low { animation:none; }
-.mkt td { padding:12px 8px; } .mkt tbody tr.sel { background:#ffb80014; box-shadow:inset 3px 0 0 var(--gold); }
+.mkt td { padding:12px 8px; } .mkt tbody tr.sel { background:#ffb80014; }
 .mkt tbody tr.f-up { animation:fup 1.4s; } .mkt tbody tr.f-down { animation:fdown 1.4s; }
 select { width:100%; appearance:none; background:#14060a url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='9' fill='none' stroke='%23ffb800' stroke-width='2'%3E%3Cpath d='M1 1l6 6 6-6'/%3E%3C/svg%3E") no-repeat right 14px center;
   color:#fff; border:1px solid var(--line); border-radius:10px; padding:11px 38px 11px 12px; font:600 16px var(--body); }
@@ -152,6 +152,7 @@ select { text-overflow:ellipsis; }
 @keyframes toastin-r { from { opacity:0; transform:translateX(24px); } }
 @media (max-width:700px) { .popups { right:12px; bottom:calc(76px + env(safe-area-inset-bottom,0px)); width:calc(100vw - 24px); } }
 .gold-t { color:var(--gold); }
+#results { scroll-margin-top:96px; }
 .scroll.tx { max-height:420px; overflow-y:auto; } .hist .tx th,.hist .tx td { text-align:left; } .hist .tx th:nth-child(n+4),.hist .tx td:nth-child(n+4) { text-align:right; }
 
 /* Competition finished screen */

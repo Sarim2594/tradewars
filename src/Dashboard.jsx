@@ -21,6 +21,13 @@ export default function Dashboard({ onLogout }) {
   const [msg, setMsg] = useState(null);
   const [seen, setSeen] = useState(readSeen);
   const [showFinal, setShowFinal] = useState(true);
+  const [jumpToResults, setJumpToResults] = useState(false);
+  // After leaving the finish screen, scroll straight to the round-by-round results.
+  useEffect(() => {
+    if (!jumpToResults || showFinal) return;
+    setJumpToResults(false);
+    requestAnimationFrame(() => document.getElementById('results')?.scrollIntoView({ block: 'start' }));
+  }, [jumpToResults, showFinal]);
   // Once the portfolio card scrolls out of view, a compact bar with the time, news and
   // portfolio value stays pinned to the top of the screen.
   const [headerEnd, setHeaderEnd] = useState(null);
@@ -133,7 +140,7 @@ export default function Dashboard({ onLogout }) {
             <span className="pill"><em>Shares Value</em>{fmt(v.holdingsValue)}</span>
           </div>
           <p className="muted small">The organisers will announce the final rankings.</p>
-          <button className="btn gold" onClick={() => setShowFinal(false)}>See My Round-by-Round Results</button>
+          <button className="btn gold" onClick={() => { setShowFinal(false); setJumpToResults(true); }}>See My Round-by-Round Results</button>
         </section>
       </div>
     );

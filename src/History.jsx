@@ -35,7 +35,7 @@ export default function History({ game, rounds, results, trades, refunds = [], n
       name: `${x.company_name} (removed)`, shares: x.shares, price: x.price, amount: x.amount })),
   ].sort((a, b) => String(b.at).localeCompare(String(a.at)));
   return (
-    <section className="card hist">
+    <section className="card hist" id="results">
       <h2 className="h c">Round by Round</h2>
       <ValueChart points={points} />
       <div className="scroll">
