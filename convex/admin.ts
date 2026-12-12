@@ -220,7 +220,8 @@ export const updateCompany = mutation({
 });
 
 // Removing a company refunds every team the current value of its shares first.
-// Each refund is recorded so the team sees a notice at the top of its screen.
+// Each refund is recorded, so the team gets a notice and sees it in its history.
+// The company's trades are kept (with its name) so the teams' history stays complete.
 export const deleteCompany = mutation({
   args: { id: v.string() },
   handler: async (ctx, args) => {
@@ -248,17 +249,21 @@ export const deleteCompany = mutation({
           shares: h.shares,
           price: fromCents(priceC),
           amount: fromCents(amountC),
+          round: game.round,
         });
         refundedTeams += 1;
         refundedC += amountC;
       }
       await ctx.db.delete("holdings", h._id);
     }
+    // The trades stay in every team's history: record the name, since the company row goes.
     const trades = await ctx.db
       .query("trades")
       .withIndex("by_company", (q) => q.eq("companyId", company._id))
       .collect();
-    for (const t of trades) await ctx.db.delete("trades", t._id);
+    for (const t of trades) {
+      if (t.companyName !== company.name) await ctx.db.patch("trades", t._id, { companyName: company.name });
+    }
     await ctx.db.delete("companies", company._id);
     return { teams: refundedTeams, amount: fromCents(refundedC) };
   },

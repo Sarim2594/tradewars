@@ -73,7 +73,8 @@ sees a "Competition Finished" screen with its final value, and the admin ranking
 - **A headline is required.** Start round stays disabled until the headline for that round is published. A headline
   cannot be published or cleared while a round is still trading: wait until it ends (or close it).
 - **Removing a company** (only between rounds) refunds every team the current value of its shares. Each team that held
-  some sees a notice at the top of its screen saying how much was added to its cash.
+  some gets a pop-up in the bottom-right corner saying how much was added to its cash. The company's past trades stay in
+  every team's history, and the refund shows there too (in "This Round" and in "Transaction History").
 
 ## Supply and demand (automatic price moves)
 

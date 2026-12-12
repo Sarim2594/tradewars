@@ -69,6 +69,8 @@ export default defineSchema({
     shares: v.number(),
     price: money,
     amount: money,
+    // Kept on the trade so it still shows by name after the company is removed.
+    companyName: v.optional(v.string()),
   })
     .index("by_team", ["teamId"])
     .index("by_company", ["companyId"]),
@@ -80,6 +82,7 @@ export default defineSchema({
     shares: v.number(),
     price: money,
     amount: money,
+    round: v.optional(v.number()), // the round number when it happened
   }).index("by_team", ["teamId"]),
 
   rounds: defineTable({

@@ -103,3 +103,51 @@ REMEMBER ON THE DAY
 - A team can buy heavily in the last seconds of a round to push up the
   price of shares it already owns. If that worries you, lower the
   supply-and-demand strength or set it to 0 before Round 6.
+
+
+LATER CHANGES (LOOK AND LAYOUT)
+-------------------------------
+
+13. Title case everywhere
+    No more all-capitals text. Headings, buttons, labels, table
+    headers and tags are now in title case, for example
+    "Place an Order", "Confirm Buy", "Portfolio Value",
+    "Market News", "Log Out", and the logo "Trade Wars".
+
+14. Pinned bar while scrolling
+    When a team scrolls past the portfolio card, a slim bar stays
+    at the top of the screen with the time left (red in the last
+    minute), the round, the market news headline, and the portfolio
+    value with its change since the start. It slides away again when
+    they scroll back to the top. On phones the headline goes on a
+    second line.
+
+15. Centred headings
+    "Market", "Place an Order", "This Round" and "Round by Round" are
+    centred.
+
+16. Round-by-round graph
+    The graph is centred and the line "Portfolio value after each
+    round" is removed.
+
+17. Refund pop-up
+    The refund notice is now a pop-up in the bottom-right corner
+    ("Refund Received"), instead of a banner at the top. It stays until
+    the team closes it with the x. If several companies are removed,
+    up to three show at once.
+
+18. Removed companies keep their history
+    Removing a company no longer deletes its trades. Every trade now
+    keeps the company's name, so past buys and sells still show by name
+    after the company is gone. (Trades deleted before this change
+    cannot be brought back.)
+
+19. Refunds in the history
+    A refund now shows as its own entry:
+    - in "This Round": "Refunded 1000 x Sandstone Oil and Gas @ 80
+      (company removed)";
+    - in the round-by-round table, under "Your Moves" (for example
+      "Bought, refunded");
+    - in a new "Transaction History" table under the round-by-round
+      table, listing every buy, sell and refund with round, company,
+      shares, price and amount, newest first.

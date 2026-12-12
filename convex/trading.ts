@@ -80,6 +80,7 @@ export const placeOrder = mutation({
       shares: n,
       price: fill,
       amount: fromCents(costC),
+      companyName: company.name,
     });
 
     return { shares: n, cost: fromCents(costC), price: fill };

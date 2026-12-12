@@ -84,14 +84,14 @@ export default function Admin({ onLogout }) {
 
   function remove(c) {
     setAsk({ title: `Remove ${c.name}?`, cta: 'Remove', danger: true,
-      body: 'Every team is refunded the current value of its shares in this company. This cannot be undone.',
+      body: 'Every team is refunded the current value of its shares in this company and gets a notice. Their past trades in it stay in their history. This cannot be undone.',
       action: () => call('admin_delete_company', { p_id: c.id }, (r) => r && r.teams > 0
         ? `${c.name} removed. ${r.teams} team${r.teams === 1 ? '' : 's'} refunded ${fmt(r.amount)} in total; each sees a notice.`
         : `${c.name} removed. No team held shares in it.`) });
   }
 
   function reset() {
-    setAsk({ title: 'Reset the whole game?', cta: 'Reset everything', danger: true, word: 'RESET',
+    setAsk({ title: 'Reset the Whole Game?', cta: 'Reset Everything', danger: true, word: 'RESET',
       body: 'Use this after a practice run. It clears all prices, rounds, headlines, trades, shares and round history, and gives every team its starting cash back. Teams, their logins and passwords, and the company names and sectors stay. Enter the prices again before Round 1 can start. Export the results first if you need them.',
       action: () => call('admin_reset_game', {}, 'Game reset: every team is back to its starting cash and all prices are cleared. Enter the prices, then start Round 1.') });
   }
@@ -115,8 +115,8 @@ export default function Admin({ onLogout }) {
   return (
     <div className="app wide">
       <header className="bar">
-        <div className="brand"><Logo /> TRADE<span>WARS</span> <em className="muted">Admin</em></div>
-        <button className="btn ghost sm" onClick={onLogout}>Log out</button>
+        <div className="brand"><Logo /> Trade<span>Wars</span> <em className="muted">Admin</em></div>
+        <button className="btn ghost sm" onClick={onLogout}>Log Out</button>
       </header>
       <Confirm key={ask?.title} ask={ask} onClose={() => setAsk(null)} />
       <Toast msg={msg} onDone={() => setMsg(null)} />
@@ -124,7 +124,7 @@ export default function Admin({ onLogout }) {
       <div className="admin-grid2">
         <div className="stack">
           <section className="card">
-            <h2 className="h">Round control</h2>
+            <h2 className="h">Round Control</h2>
             <div className={`hero mini ${ph.key}`}>
               <div className="phase">{ph.label}</div>
               {ph.key === 'open' ? <Ring remaining={ph.remaining} total={ringTotal} size="sm" /> : null}
@@ -135,19 +135,19 @@ export default function Admin({ onLogout }) {
               </label>
               <button className="btn gold grow" disabled={ph.open || game.round >= game.total_rounds || needPrices || needNews}
                       onClick={() => call('admin_start_round', { p_minutes: minutes }, `Round ${game.round + 1} started.`)}>
-                Start round {nextRound}
+                Start Round {nextRound}
               </button>
             </div>
             <div className="row">
-              <button className="btn ghost" disabled={game.status !== 'open'} onClick={() => call('admin_extend_round', { p_minutes: 1 }, 'Added 1 minute.')}>+1 min</button>
-              <button className="btn ghost grow" disabled={game.status !== 'open'} onClick={() => call('admin_close_round', {}, 'Round closed.')}>Close round now</button>
+              <button className="btn ghost" disabled={game.status !== 'open'} onClick={() => call('admin_extend_round', { p_minutes: 1 }, 'Added 1 minute.')}>+1 Min</button>
+              <button className="btn ghost grow" disabled={game.status !== 'open'} onClick={() => call('admin_close_round', {}, 'Round closed.')}>Close Round Now</button>
             </div>
             {needPrices && <p className="toast err">{companies.length === 0 ? 'Add at least one company' : `Set a price for ${unpriced.length === 1 ? 'the 1 company' : `all ${unpriced.length} companies`} without one`} before Round 1 can start.</p>}
             {!ph.open && !allDone && needNews && <p className="toast err">Publish the headline for Round {nextRound} before starting it.</p>}
-            {ph.key === 'closed' && game.status === 'open' && <p className="muted small">The round time is up. Press Start to move on, or Close round now to finish it.</p>}
+            {ph.key === 'closed' && game.status === 'open' && <p className="muted small">The round time is up. Press Start Round to move on, or Close Round Now to finish it.</p>}
             <p className="muted small">Order: close the round, publish the headline, apply prices, start the next round.</p>
 
-            <h2 className="h">Supply and demand</h2>
+            <h2 className="h">Supply and Demand</h2>
             <p className="muted small">Every trade moves its company's price: buys push it up, sells push it down, and many small trades add up. 0 turns this off, so prices change only when you set them.</p>
             <div className="row">
               <label className="inline wide-l">% per {fmt(IMPACT_STEP)} traded
@@ -171,17 +171,17 @@ export default function Admin({ onLogout }) {
                       onClick={async () => { if (await call('admin_set_headline', { p_text: headline.trim() }, `Headline published for Round ${nextRound}.`)) setHeadline(''); }}>Publish</button>
               <button className="btn ghost" disabled={ph.open} onClick={() => call('admin_set_headline', { p_text: '' }, 'Headline cleared.')}>Clear</button>
             </div>
-            <h2 className="h">Danger zone</h2>
-            <button className="btn red" onClick={reset}>Reset whole game</button>
+            <h2 className="h">Danger Zone</h2>
+            <button className="btn red" onClick={reset}>Reset Whole Game</button>
           </section>
         </div>
 
         <section className="card">
-          <h2 className="h">Companies and prices</h2>
+          <h2 className="h">Companies and Prices</h2>
           <p className="muted small">Edit a name, sector, price or % change, then press Apply. A blank price keeps the current one. A company with no price (shown as –) must be given one before Round 1.</p>
           <div className="scroll">
             <table>
-              <thead><tr><th>Company</th><th>Now</th><th>New price</th><th>% chg</th><th /></tr></thead>
+              <thead><tr><th>Company</th><th>Now</th><th>New Price</th><th>% Chg</th><th /></tr></thead>
               <tbody>
                 {companies.map((c) => (
                   <tr key={c.id}>
@@ -199,15 +199,15 @@ export default function Admin({ onLogout }) {
             </table>
           </div>
           <datalist id="sectors">{sectors.map((s) => <option key={s} value={s} />)}</datalist>
-          <div className="row"><button className="btn gold grow" onClick={applyAll}>Apply changes</button>
-            <button className="btn ghost" onClick={() => setEdits({})}>Clear inputs</button></div>
+          <div className="row"><button className="btn gold grow" onClick={applyAll}>Apply Changes</button>
+            <button className="btn ghost" onClick={() => setEdits({})}>Clear Inputs</button></div>
 
-          <h2 className="h">Add a company</h2>
+          <h2 className="h">Add a Company</h2>
           <div className="row add">
             <input placeholder="Company name" value={nc.name} onChange={(e) => setNc({ ...nc, name: e.target.value })} />
             <input placeholder="Sector" list="sectors" value={nc.sector} onChange={(e) => setNc({ ...nc, sector: e.target.value })} />
             <input placeholder="Price" type="number" min="0" value={nc.price} onChange={(e) => setNc({ ...nc, price: e.target.value })} />
-            <button className="btn teal" disabled={!nc.name.trim() || !(Number(nc.price) > 0)} onClick={addCompany}>Add company</button>
+            <button className="btn teal" disabled={!nc.name.trim() || !(Number(nc.price) > 0)} onClick={addCompany}>Add Company</button>
           </div>
         </section>
 
@@ -216,12 +216,12 @@ export default function Admin({ onLogout }) {
       <Teams onMsg={setMsg} onAsk={setAsk} />
 
       <section className="card rank">
-          <h2 className="h">Rankings <span className="muted small">admin only · {board.length} {board.length === 1 ? 'team' : 'teams'}</span></h2>
+          <h2 className="h">Rankings <span className="muted small">Admin Only · {board.length} {board.length === 1 ? 'Team' : 'Teams'}</span></h2>
           <p className="muted small">Cash plus the current value of shares held.</p>
-          <button className="btn ghost sm" onClick={exportCsv}>Export results (CSV)</button>
+          <button className="btn ghost sm" onClick={exportCsv}>Export Results (CSV)</button>
           <div className="scroll tall">
             <table>
-              <thead><tr><th>#</th><th>Team</th><th>Cash</th><th>Shares</th><th>Total</th><th>% vs start</th></tr></thead>
+              <thead><tr><th>#</th><th>Team</th><th>Cash</th><th>Shares</th><th>Total</th><th>% vs Start</th></tr></thead>
               <tbody>
                 {board.map((b, i) => (
                   <tr key={b.team_name} className={i < 3 ? 'podium' : ''}>

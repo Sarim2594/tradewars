@@ -55,7 +55,7 @@ export const myTeam = query({
       .query("refunds")
       .withIndex("by_team", (q) => q.eq("teamId", team._id))
       .order("desc")
-      .take(20);
+      .take(500);
     return {
       team: { id: team._id, name: team.name, username: team.username, cash: team.cash },
       holdings: holdings.map((h) => ({ team_id: h.teamId, company_id: h.companyId, shares: h.shares })),
@@ -68,6 +68,7 @@ export const myTeam = query({
         shares: t.shares,
         price: t.price,
         amount: t.amount,
+        company_name: t.companyName ?? null,
         created_at: new Date(t._creationTime).toISOString(),
       })),
       rounds: rounds.map((r) => ({
@@ -88,6 +89,7 @@ export const myTeam = query({
         shares: r.shares,
         price: r.price,
         amount: r.amount,
+        round: r.round ?? null,
         created_at: new Date(r._creationTime).toISOString(),
       })),
     };

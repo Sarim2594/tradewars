@@ -19,7 +19,7 @@ const S = {
   holdings: [{ team_id: 'demo', company_id: 1, shares: 1500 }, { team_id: 'demo', company_id: 3, shares: 800 },
     { team_id: 'demo', company_id: 7, shares: 1000 }, { team_id: 'demo', company_id: 8, shares: 2000 },
     { team_id: 'demo', company_id: 6, shares: 1000 }],
-  trades: [{ id: 1, team_id: 'demo', company_id: 6, round: 3, side: 'buy', shares: 1000, price: 80, amount: 80000 }],
+  trades: [{ id: 't1', team_id: 'demo', company_id: 6, round: 3, side: 'buy', shares: 1000, price: 80, amount: 80000, company_name: 'Sandstone Oil and Gas', created_at: new Date(now - 60000).toISOString() }],
   rounds: [
     { round: 1, headline: 'Rapid technology growth and rising oil prices lift IT and electric vehicle companies.' },
     { round: 2, headline: 'A fertilizer scandal hits AgriNova Fertilizers while its small rival TerraGrow Agro gains.' },
@@ -65,7 +65,7 @@ function rpc(name, a = {}) {
         h.shares -= n; S.team.cash += cost;
       }
       c.exact_price = Math.max(0.01, q.newPrice); c.price = Math.max(0.01, Math.round(c.exact_price * 100) / 100);
-      S.trades.unshift({ id: Date.now(), team_id: 'demo', company_id: c.id, round: g.round, side: a.p_side, shares: n, price: fill, amount: cost });
+      S.trades.unshift({ id: String(Date.now()), team_id: 'demo', company_id: c.id, round: g.round, side: a.p_side, shares: n, price: fill, amount: cost, company_name: c.name, created_at: new Date().toISOString() });
       return ok({ shares: n, cost, price: fill });
     }
     case 'admin_set_prices':
@@ -109,7 +109,7 @@ function rpc(name, a = {}) {
       const gone = price(a.p_id);
       if (h && h.shares > 0) {
         S.team.cash += h.shares * gone.price;
-        S.refunds.unshift({ id: `r${Date.now()}`, company_name: gone.name, shares: h.shares, price: gone.price, amount: h.shares * gone.price });
+        S.refunds.unshift({ id: `r${Date.now()}`, company_name: gone.name, shares: h.shares, price: gone.price, amount: h.shares * gone.price, round: g.round, created_at: new Date().toISOString() });
       }
       S.holdings = S.holdings.filter((x) => x.company_id !== a.p_id);
       S.companies = S.companies.filter((c) => c.id !== a.p_id); return ok({ teams: h && h.shares > 0 ? 1 : 0, amount: h ? h.shares * gone.price : 0 });

@@ -94,7 +94,6 @@ export function ValueChart({ points }) {
   const line = points.map((p, i) => `${x(i)},${y(p.value)}`).join(' ');
   return (
     <figure className="chart">
-      <figcaption className="muted small">Portfolio value after each round (dashed line: starting value)</figcaption>
       <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Portfolio value by round">
         {ticks.map((t, i) => (
           <g key={i}>

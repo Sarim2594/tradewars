@@ -47,7 +47,7 @@ export default function Teams({ onMsg, onAsk }) {
   }
 
   function remove(t) {
-    onAsk({ title: `Remove ${t.name}?`, cta: 'Remove team', danger: true,
+    onAsk({ title: `Remove ${t.name}?`, cta: 'Remove Team', danger: true,
       body: 'This deletes the team, its login, its shares, trades and round history. It cannot be undone.',
       action: async () => {
         const { error: err } = await rpc('admin_remove_team', { id: t.id });
@@ -57,11 +57,11 @@ export default function Teams({ onMsg, onAsk }) {
 
   return (
     <section className="card">
-      <h2 className="h">Teams and logins <span className="muted small">{teams.length} {teams.length === 1 ? 'team' : 'teams'}</span></h2>
+      <h2 className="h">Teams and Logins <span className="muted small">{teams.length} {teams.length === 1 ? 'Team' : 'Teams'}</span></h2>
       <p className="muted small">Each team starts with the starting cash and logs in with its team name (capitals and spaces do not matter).
-        Passwords are stored scrambled and cannot be viewed later: if a team forgets, set a new one with Reset password.</p>
+        Passwords are stored scrambled and cannot be viewed later: if a team forgets, set a new one with Reset Password.</p>
       <div className="row">
-        <button className="btn gold grow" onClick={() => open({ kind: 'add' })}>Add team</button>
+        <button className="btn gold grow" onClick={() => open({ kind: 'add' })}>Add Team</button>
       </div>
 
       {teams.length > 0 && (
@@ -73,7 +73,7 @@ export default function Teams({ onMsg, onAsk }) {
                 <tr key={t.id}>
                   <td>{t.name}</td>
                   <td className="num">
-                    <button className="btn ghost sm" onClick={() => open({ kind: 'reset', team: t })}>Reset password</button>{' '}
+                    <button className="btn ghost sm" onClick={() => open({ kind: 'reset', team: t })}>Reset Password</button>{' '}
                     <button className="btn ghost sm" onClick={() => remove(t)}>Remove</button>
                   </td>
                 </tr>
@@ -86,7 +86,7 @@ export default function Teams({ onMsg, onAsk }) {
       {dialog && (
         <div className="overlay" onClick={close}>
           <form className="card dialog" onClick={(e) => e.stopPropagation()} onSubmit={submit}>
-            <h2 className="h">{dialog.kind === 'add' ? 'Add a team' : `New password for ${dialog.team.name}`}</h2>
+            <h2 className="h">{dialog.kind === 'add' ? 'Add a Team' : `New Password for ${dialog.team.name}`}</h2>
             {dialog.kind === 'reset' && <p className="muted small">The team is logged out on every device and must use the new password.</p>}
             {dialog.kind === 'add' && (
               <label>Team name
@@ -104,7 +104,7 @@ export default function Teams({ onMsg, onAsk }) {
             <div className="row">
               <button type="button" className="btn ghost" onClick={close}>{done ? 'Done' : 'Cancel'}</button>
               <button className="btn gold grow" disabled={busy || !pw || !again || (dialog.kind === 'add' && !name.trim())}>
-                {busy ? 'Saving…' : dialog.kind === 'add' ? 'Create team' : 'Set new password'}
+                {busy ? 'Saving…' : dialog.kind === 'add' ? 'Create Team' : 'Set New Password'}
               </button>
             </div>
           </form>

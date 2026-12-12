@@ -21,7 +21,7 @@ export default function Login() {
     <div className="center">
       <div className="hero-logo">
         <Logo size={56} />
-        <h1 className="logo">TRADE<span>WARS</span></h1>
+        <h1 className="logo">Trade<span>Wars</span></h1>
         <p className="tag-line">Flare virtual investing competition</p>
       </div>
       <form className="card login" onSubmit={submit}>
@@ -37,7 +37,7 @@ export default function Login() {
         )}
         {error && <div className="toast err">{error}</div>}
         <button className="btn gold" disabled={busy || !username || !password}>
-          {busy ? 'Logging in…' : 'Log in'}
+          {busy ? 'Logging In…' : 'Log In'}
         </button>
       </form>
     </div>
