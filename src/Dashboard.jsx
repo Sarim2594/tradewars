@@ -98,7 +98,10 @@ export default function Dashboard({ onLogout }) {
     try { localStorage.setItem(SEEN_KEY, JSON.stringify(next)); } catch { /* private mode */ }
   }
 
-  if (game.status === 'finished' && showFinal) {
+  // The last round is over: closed by the admin, or its time (and grace) ran out.
+  const over = game.status === 'finished'
+    || (game.status === 'open' && game.round >= game.total_rounds && ph.key === 'closed');
+  if (over && showFinal) {
     return (
       <div className="app">
         <header className="bar">

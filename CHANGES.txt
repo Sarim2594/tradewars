@@ -1,0 +1,105 @@
+TRADEWARS - WHAT HAS BEEN INTEGRATED
+====================================
+
+All changes are in commit a42f123 (already pushed), plus one small fix
+in src/Dashboard.jsx that still needs to be committed and pushed.
+Checks passed: backend typecheck, app build, demo build, price simulation.
+
+
+IMPROVEMENTS
+------------
+
+1. Clock glow
+   The square box around the timer glow is gone.
+
+2. Increases in green
+   Price increases are now green everywhere: price changes, % pills,
+   the round table and the price flash.
+
+3. Arrows the same size
+   The up and down arrows are now icons, always the same size.
+
+4. Live headline
+   This already worked: the headline updates on every screen without
+   reloading. Nothing needed changing.
+
+5. Title case
+   "Trading Open", "Trading Closed", "Final Seconds",
+   "Competition Finished".
+
+6. Round-by-round graph
+   Now has value labels on the side, Start / R1 / R2 ... along the
+   bottom, the value at each point, a dashed line for the starting
+   value, and green or red dots for rounds that went up or down.
+
+7. News required before a round
+   Start round stays locked until that round's headline is published.
+   The server enforces this too. This includes Round 1.
+
+8. No new headline during a round
+   Publish and Clear are locked while a round is trading.
+
+9. Buy/Sell tabs reset
+   Switching between Buy and Sell clears the company, the amount and
+   the custom %.
+
+10. Numbers only
+    The custom %, the admin's % change and the amount box only accept
+    numbers. The custom % stops at 100.
+
+11. Refund notice
+    When the admin removes a company, every team that held it sees a
+    notice at the top: how many shares, at what price, and how much was
+    added to its cash. The admin sees the total refunded.
+
+12. Competition finished screen
+    After Round 6 ends, teams see "Congratulations, Mr. Trader!" with
+    their final value, cash and shares value, plus a button to see
+    their round-by-round results.
+
+
+SUPPLY AND DEMAND (AUTOMATIC PRICE MOVES)
+-----------------------------------------
+
+- Every trade moves its company's price: buying pushes it up, selling
+  pushes it down. Many small trades by many teams add up the same way
+  one big trade does.
+
+- Default strength: a trade of 100,000 moves the price about 1%.
+  Example: if eight teams each buy 400,000 of a company priced at 50,
+  it ends up at about 68. Heavy selling brings it back down.
+
+- The admin sets the strength under "Supply and demand" in Round
+  control. 0 turns it off. Prices the admin sets with "Apply changes"
+  still replace the current price, as before.
+
+- An order fills at the price after its own move, so a big buy pays a
+  little more per share and a big sell gets a little less. This stops
+  a team from raising its own score just by buying, or by buying and
+  selling straight back.
+
+- The order box shows the expected shares and price per share before
+  the team confirms.
+
+- The rules are in convex/market.ts.
+
+
+FIX FROM THE FINAL CHECK (NOT YET COMMITTED)
+--------------------------------------------
+
+If Round 6's timer ran out and the admin never pressed "Close round
+now", teams would have stayed on "Trading Closed" and never seen the
+finish screen. The finish screen now also appears once Round 6's time
+and the 5-second grace period are over. File: src/Dashboard.jsx.
+Commit and push it when ready.
+
+
+REMEMBER ON THE DAY
+-------------------
+
+- Publish a headline before every round, including Round 1. Start
+  round stays disabled until you do.
+
+- A team can buy heavily in the last seconds of a round to push up the
+  price of shares it already owns. If that worries you, lower the
+  supply-and-demand strength or set it to 0 before Round 6.
