@@ -67,8 +67,25 @@ are there.
 ## Running a round (admin)
 
 For each round: close the previous round, type and publish the headline, enter the new prices and press Apply changes,
-then press Start round. Teams that do nothing keep the same portfolio automatically. After Round 6 closes the game shows
-"Competition finished" and the admin rankings hold the final result.
+then press Start round. Teams that do nothing keep the same portfolio automatically. After Round 6 closes, every team
+sees a "Competition Finished" screen with its final value, and the admin rankings hold the final result.
+
+- **A headline is required.** Start round stays disabled until the headline for that round is published. A headline
+  cannot be published or cleared while a round is still trading: wait until it ends (or close it).
+- **Removing a company** (only between rounds) refunds every team the current value of its shares. Each team that held
+  some sees a notice at the top of its screen saying how much was added to its cash.
+
+## Supply and demand (automatic price moves)
+
+Besides the prices the admin sets, every trade moves its company's price: buying pushes it up, selling pushes it down.
+By default a trade of 100,000 moves the price by about 1% (change it under **Supply and demand** in Round control;
+0 turns it off). Many small trades by many teams add up the same way one big trade does. For example, if eight teams
+each buy 400,000 of a company priced at 50, it ends up at about 68; heavy selling brings it back down.
+
+An order fills at the price after its own move, so a big buy pays a little more per share and a big sell gets a little
+less. This stops a team from raising its own score just by buying, and buying then selling straight away always loses
+a little. The order box shows the expected shares and price before a team confirms. Prices the admin sets with
+**Apply changes** replace the current price as before. The rules are in `convex/market.ts`.
 
 ## Reset, history and results
 

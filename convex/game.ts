@@ -51,6 +51,11 @@ export const myTeam = query({
       .query("roundResults")
       .withIndex("by_team_round", (q) => q.eq("teamId", team._id))
       .collect();
+    const refunds = await ctx.db
+      .query("refunds")
+      .withIndex("by_team", (q) => q.eq("teamId", team._id))
+      .order("desc")
+      .take(20);
     return {
       team: { id: team._id, name: team.name, username: team.username, cash: team.cash },
       holdings: holdings.map((h) => ({ team_id: h.teamId, company_id: h.companyId, shares: h.shares })),
@@ -76,6 +81,14 @@ export const myTeam = query({
         cash: r.cash,
         holdings_value: r.holdingsValue,
         total: r.total,
+      })),
+      refunds: refunds.map((r) => ({
+        id: r._id,
+        company_name: r.companyName,
+        shares: r.shares,
+        price: r.price,
+        amount: r.amount,
+        created_at: new Date(r._creationTime).toISOString(),
       })),
     };
   },

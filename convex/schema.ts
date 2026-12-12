@@ -28,6 +28,10 @@ export default defineSchema({
     startingCash: money,
     baselineRound: v.number(),
     graceSeconds: v.number(),
+    // True once the headline for the next round is published; starting a round needs it.
+    newsReady: v.optional(v.boolean()),
+    // How far trades move prices: % per 100,000 traded (see market.ts). 0 turns it off.
+    impactPct: v.optional(v.number()),
   }),
 
   companies: defineTable({
@@ -36,6 +40,8 @@ export default defineSchema({
     price: maybeMoney, // empty until the admin sets it
     prevPrice: maybeMoney,
     startPrice: maybeMoney,
+    // The price before rounding to cents, so many small trades add up (see market.ts).
+    exactPrice: v.optional(v.number()),
   }),
 
   teams: defineTable({
@@ -66,6 +72,15 @@ export default defineSchema({
   })
     .index("by_team", ["teamId"])
     .index("by_company", ["companyId"]),
+
+  // Money given back to a team when the admin removes a company it held shares in.
+  refunds: defineTable({
+    teamId: v.id("teams"),
+    companyName: v.string(),
+    shares: v.number(),
+    price: money,
+    amount: money,
+  }).index("by_team", ["teamId"]),
 
   rounds: defineTable({
     round: v.number(),

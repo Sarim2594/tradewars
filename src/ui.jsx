@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { mmss } from './util';
+import { mmss, fmtShort } from './util';
 
 export function Ring({ remaining, total, size = 'lg' }) {
   const r = 46, c = 2 * Math.PI * r, p = total > 0 ? Math.min(1, remaining / total) : 0;
@@ -71,16 +71,52 @@ export const Logo = ({ size = 28 }) => (
   </svg>
 );
 
-export function Spark({ points }) {
+// Up / down triangle drawn as an icon, so both are exactly the same size whatever the font.
+export const Arrow = ({ dir }) => (
+  <svg className="arr" viewBox="0 0 10 10" aria-hidden="true">
+    <path d={dir === 'up' ? 'M5 1.5 9.5 8.5H.5Z' : 'M5 8.5 9.5 1.5H.5Z'} fill="currentColor" />
+  </svg>
+);
+
+// Portfolio value after each round, with axis values, round names and the value at every point.
+// points: [{ label, value, live }]; the first point is the starting value.
+export function ValueChart({ points }) {
   if (points.length < 2) return null;
-  const W = 320, H = 96, P = 12;
-  const min = Math.min(...points), max = Math.max(...points), span = max - min || 1;
-  const xy = points.map((v, i) => [P + (i * (W - 2 * P)) / (points.length - 1), H - P - ((v - min) / span) * (H - 2 * P)]);
+  const W = 720, H = 260, L = 64, R = 44, T = 30, B = 40;
+  const vals = points.map((p) => p.value);
+  const lo0 = Math.min(...vals), hi0 = Math.max(...vals);
+  const pad = (hi0 - lo0) * 0.15 || hi0 * 0.05 || 1;
+  const lo = lo0 - pad, hi = hi0 + pad;
+  const x = (i) => L + (i * (W - L - R)) / (points.length - 1);
+  const y = (v) => T + (1 - (v - lo) / (hi - lo)) * (H - T - B);
+  const ticks = Array.from({ length: 5 }, (_, i) => lo + ((hi - lo) * i) / 4);
+  const start = points[0].value;
+  const line = points.map((p, i) => `${x(i)},${y(p.value)}`).join(' ');
   return (
-    <svg className="spark" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Portfolio value by round">
-      <polyline points={xy.map((p) => p.join(',')).join(' ')} fill="none" stroke="#ffb800" strokeWidth="2.5" strokeLinejoin="round" />
-      {xy.map((p, i) => <circle key={i} cx={p[0]} cy={p[1]} r="3.5" fill="#ffb800" />)}
-    </svg>
+    <figure className="chart">
+      <figcaption className="muted small">Portfolio value after each round (dashed line: starting value)</figcaption>
+      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Portfolio value by round">
+        {ticks.map((t, i) => (
+          <g key={i}>
+            <line className="grid" x1={L} x2={W - R} y1={y(t)} y2={y(t)} />
+            <text className="ax" x={L - 8} y={y(t) + 4} textAnchor="end">{fmtShort(t)}</text>
+          </g>
+        ))}
+        <line className="base" x1={L} x2={W - R} y1={y(start)} y2={y(start)} />
+        <polyline points={line} fill="none" stroke="#ffb800" strokeWidth="2.5" strokeLinejoin="round" />
+        {points.map((p, i) => {
+          const up = i === 0 || p.value >= points[i - 1].value;
+          return (
+            <g key={i}>
+              <circle cx={x(i)} cy={y(p.value)} r="5" className={i === 0 ? 'pt' : up ? 'pt up' : 'pt down'} />
+              <text className="val" x={x(i)} y={y(p.value) - 11} textAnchor="middle">{fmtShort(p.value)}</text>
+              <text className="ax" x={x(i)} y={H - B + 20} textAnchor="middle">{p.label}{p.live ? ' (live)' : ''}</text>
+            </g>
+          );
+        })}
+        <text className="ax title" x={(L + W - R) / 2} y={H - 4} textAnchor="middle">Round</text>
+      </svg>
+    </figure>
   );
 }
 

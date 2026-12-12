@@ -1,11 +1,13 @@
 // DEMO MODE: a fake in-memory backend, so the screens can be previewed with no Convex backend.
 // Only used when the app is built with VITE_DEMO=true. Real events never use this file.
+import { DEFAULT_IMPACT_PCT, quote } from '../convex/market';
+
 const now = Date.now();
 const co = (id, name, sector, price, prev, start) => ({ id, name, sector, price, prev_price: prev, start_price: start });
 const S = {
   game: { id: 1, round: 3, total_rounds: 6, status: 'open', ends_at: new Date(now + 9.5 * 60000).toISOString(),
     headline: 'A major war disrupts supply chains and infrastructure, hitting IT and electric vehicle companies hard.',
-    starting_cash: 1000000, baseline_round: 2 },
+    starting_cash: 1000000, baseline_round: 2, news_ready: false, impact_pct: DEFAULT_IMPACT_PCT },
   companies: [
     co(1, 'ByteForge Systems', 'IT', 70, 100, 100), co(2, 'Cloudwave Digital', 'IT', 42, 60, 60),
     co(3, 'Voltara Motors', 'Electric vehicles', 55, 100, 100), co(4, 'Zenor EV', 'Electric vehicles', 30, 50, 50),
@@ -22,6 +24,7 @@ const S = {
     { round: 1, headline: 'Rapid technology growth and rising oil prices lift IT and electric vehicle companies.' },
     { round: 2, headline: 'A fertilizer scandal hits AgriNova Fertilizers while its small rival TerraGrow Agro gains.' },
     { round: 3, headline: 'A major war disrupts supply chains and infrastructure, hitting IT and electric vehicle companies hard.' }],
+  refunds: [],
   results: [
     { team_id: 'demo', round: 1, cash: 400000, holdings_value: 662000, total: 1062000 },
     { team_id: 'demo', round: 2, cash: 295000, holdings_value: 646000, total: 941000 }],
@@ -46,9 +49,11 @@ function rpc(name, a = {}) {
       if (g.status !== 'open' || new Date(g.ends_at).getTime() + 5000 <= Date.now()) return err('Trading is closed');
       if (!c) return err('Unknown company');
       if (!(a.p_amount > 0)) return err('Enter an amount');
-      const n = Math.floor(a.p_amount / c.price);
+      if (a.p_side !== 'buy' && a.p_side !== 'sell') return err('Invalid order type');
+      const q = quote(c.exact_price ?? c.price, a.p_side, a.p_amount, g.impact_pct ?? DEFAULT_IMPACT_PCT);
+      const n = q.shares;
       if (n < 1) return err(`That amount is less than the price of one share (${c.price})`);
-      const cost = n * c.price;
+      const cost = q.totalCents / 100, fill = q.fillCents / 100;
       let h = S.holdings.find((x) => x.company_id === c.id);
       if (a.p_side === 'buy') {
         if (cost > S.team.cash) return err('Not enough cash');
@@ -59,20 +64,25 @@ function rpc(name, a = {}) {
         if (n > owned) return err(`You only own ${owned} share(s) of ${c.name}`);
         h.shares -= n; S.team.cash += cost;
       }
-      S.trades.unshift({ id: Date.now(), team_id: 'demo', company_id: c.id, round: g.round, side: a.p_side, shares: n, price: c.price, amount: cost });
-      return ok({ shares: n, cost });
+      c.exact_price = Math.max(0.01, q.newPrice); c.price = Math.max(0.01, Math.round(c.exact_price * 100) / 100);
+      S.trades.unshift({ id: Date.now(), team_id: 'demo', company_id: c.id, round: g.round, side: a.p_side, shares: n, price: fill, amount: cost });
+      return ok({ shares: n, cost, price: fill });
     }
     case 'admin_set_prices':
       if (g.baseline_round !== g.round) { S.companies.forEach((c) => (c.prev_price = c.price)); g.baseline_round = g.round; }
-      a.p.forEach((p) => { const c = price(p.id); if (c && p.price > 0) c.price = p.price; });
+      a.p.forEach((p) => { const c = price(p.id); if (c && p.price > 0) { c.price = p.price; c.exact_price = p.price; } });
       if (g.round === 0) S.companies.forEach((c) => { if (c.price != null) { c.start_price = c.price; c.prev_price = c.price; } });
       return ok();
-    case 'admin_set_headline': g.headline = a.p_text; return ok();
+    case 'admin_set_headline':
+      if (g.status === 'open' && new Date(g.ends_at).getTime() + 5000 > Date.now()) return err(`Round ${g.round} is still running. Publish the next headline after it ends.`);
+      g.headline = (a.p_text || '').trim(); g.news_ready = g.headline !== ''; return ok();
+    case 'admin_set_impact': g.impact_pct = a.p_pct; return ok();
     case 'admin_start_round':
       if (g.round === 0 && S.companies.some((c) => !(c.price > 0))) return err('Set a price for every company before starting Round 1');
       if (g.status === 'open' && new Date(g.ends_at).getTime() + 5000 > Date.now()) return err('A round is already open');
       if (g.round >= g.total_rounds) return err('All rounds are finished');
-      g.round += 1; S.rounds.push({ round: g.round, headline: g.headline }); g.status = 'open'; g.ends_at = new Date(Date.now() + a.p_minutes * 60000).toISOString(); return ok();
+      if (!g.news_ready) return err(`Publish the headline for Round ${g.round + 1} before starting it`);
+      g.news_ready = false; g.round += 1; S.rounds.push({ round: g.round, headline: g.headline }); g.status = 'open'; g.ends_at = new Date(Date.now() + a.p_minutes * 60000).toISOString(); return ok();
     case 'admin_close_round':
       if (g.status === 'open') {
         const hv = S.holdings.reduce((t, h) => t + h.shares * price(h.company_id).price, 0);
@@ -96,20 +106,24 @@ function rpc(name, a = {}) {
     case 'admin_delete_company': {
       if (g.status === 'open') return err('Close the open round before removing a company');
       const h = S.holdings.find((x) => x.company_id === a.p_id);
-      if (h) S.team.cash += h.shares * price(a.p_id).price;
+      const gone = price(a.p_id);
+      if (h && h.shares > 0) {
+        S.team.cash += h.shares * gone.price;
+        S.refunds.unshift({ id: `r${Date.now()}`, company_name: gone.name, shares: h.shares, price: gone.price, amount: h.shares * gone.price });
+      }
       S.holdings = S.holdings.filter((x) => x.company_id !== a.p_id);
-      S.companies = S.companies.filter((c) => c.id !== a.p_id); return ok();
+      S.companies = S.companies.filter((c) => c.id !== a.p_id); return ok({ teams: h && h.shares > 0 ? 1 : 0, amount: h ? h.shares * gone.price : 0 });
     }
     case 'admin_round_results': return ok(S.results.map((r) => ({ team_name: S.team.name, round_no: r.round, cash: r.cash, holdings_value: r.holdings_value, total: r.total })));
     case 'admin_reset_game':
-      S.trades = []; S.holdings = []; S.results = []; S.rounds = []; S.team.cash = g.starting_cash;
-      S.companies.forEach((c) => { c.price = null; c.prev_price = null; c.start_price = null; });
-      Object.assign(g, { round: 0, status: 'not_started', headline: '', ends_at: null, baseline_round: -1 });
+      S.trades = []; S.holdings = []; S.results = []; S.rounds = []; S.refunds = []; S.team.cash = g.starting_cash;
+      S.companies.forEach((c) => { c.price = null; c.prev_price = null; c.start_price = null; c.exact_price = null; });
+      Object.assign(g, { round: 0, status: 'not_started', headline: '', ends_at: null, baseline_round: -1, news_ready: false });
       return ok();
     default: return err('Not available in demo');
   }
 }
-const read = (t) => ({ game_state: S.game, companies: S.companies, teams: S.team, holdings: S.holdings, trades: S.trades, rounds: S.rounds, round_results: S.results })[t];
+const read = (t) => ({ game_state: S.game, companies: S.companies, teams: S.team, holdings: S.holdings, trades: S.trades, rounds: S.rounds, round_results: S.results, refunds: S.refunds })[t];
 function from(t) {
   const b = { select: () => b, order: () => b, eq: () => b, limit: () => b, single: () => b,
     then: (res, rej) => Promise.resolve({ data: read(t), error: null }).then(res, rej) };

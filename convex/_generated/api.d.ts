@@ -12,6 +12,7 @@ import type * as admin from "../admin.js";
 import type * as auth from "../auth.js";
 import type * as game from "../game.js";
 import type * as lib from "../lib.js";
+import type * as market from "../market.js";
 import type * as setup from "../setup.js";
 import type * as trading from "../trading.js";
 
@@ -26,6 +27,7 @@ declare const fullApi: ApiFromModules<{
   auth: typeof auth;
   game: typeof game;
   lib: typeof lib;
+  market: typeof market;
   setup: typeof setup;
   trading: typeof trading;
 }>;

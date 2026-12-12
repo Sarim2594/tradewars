@@ -1,9 +1,14 @@
 import { useMemo, useState } from 'react';
 import { rpc } from './backend';
 import { useGame, useNow, useRingTotal } from './useGame';
-import { phase, fmt } from './util';
-import { Ring, Pips, Logo, Toast, useCountUp, useFlash } from './ui';
+import { phase, fmt, numericOnly } from './util';
+import { Ring, Pips, Logo, Toast, Arrow, useCountUp, useFlash } from './ui';
 import History, { Pct, pct } from './History';
+import { DEFAULT_IMPACT_PCT, quote } from '../convex/market';
+
+// Refund notices the team has already closed, remembered on this device.
+const SEEN_KEY = 'tradewars-refunds-seen';
+const readSeen = () => { try { return JSON.parse(localStorage.getItem(SEEN_KEY)) || []; } catch { return []; } };
 
 export default function Dashboard({ onLogout }) {
   const { data, error, reload, offset } = useGame(true);
@@ -14,6 +19,8 @@ export default function Dashboard({ onLogout }) {
   const [custom, setCustom] = useState('');
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState(null);
+  const [seen, setSeen] = useState(readSeen);
+  const [showFinal, setShowFinal] = useState(true);
 
   const v = useMemo(() => {
     if (!data) return null;
@@ -41,8 +48,12 @@ export default function Dashboard({ onLogout }) {
   const company = v.rows.find((r) => String(r.id) === String(companyId));
   const amt = Number(amount);
   const priced = company && company.price > 0;
-  const n = priced && amt > 0 ? Math.floor(amt / company.price) : 0;
-  const cost = priced ? n * company.price : 0;
+  const impact = game.impact_pct ?? DEFAULT_IMPACT_PCT;
+  // The same quote the server will make: big orders move the price and fill after their own move.
+  const q = priced && amt > 0 ? quote(Number(company.exact_price ?? company.price), side, amt, impact) : null;
+  const n = q ? q.shares : 0;
+  const cost = q ? q.totalCents / 100 : 0;
+  const fill = q ? q.fillCents / 100 : 0;
   const nameOf = (id) => companies.find((c) => c.id === id)?.name || '';
   const profit = v.total - v.start;
   const signed = (x) => `${x >= 0 ? '+' : '-'}${fmt(Math.abs(x))}`;
@@ -57,7 +68,7 @@ export default function Dashboard({ onLogout }) {
     setBusy(false);
     if (error) setMsg({ type: 'err', text: error.message });
     else {
-      setMsg({ type: 'ok', text: `${side === 'buy' ? 'Bought' : 'Sold'} ${res.shares} share${res.shares > 1 ? 's' : ''} for ${fmt(res.cost)}` });
+      setMsg({ type: 'ok', text: `${side === 'buy' ? 'Bought' : 'Sold'} ${res.shares} share${res.shares > 1 ? 's' : ''} at ${fmt(res.price)} for ${fmt(res.cost)}` });
       setAmount(''); setCustom(''); reload();
     }
   }
@@ -69,9 +80,47 @@ export default function Dashboard({ onLogout }) {
     setAmount(String(k * company.price));
   }
   function onCustom(e) {
-    setCustom(e.target.value);
-    const p = Number(e.target.value);
+    let text = numericOnly(e.target.value);
+    if (Number(text) > 100) text = '100';
+    setCustom(text);
+    const p = Number(text);
     if (p > 0 && p <= 100) quick(p / 100);
+  }
+  // Switching between Buy and Sell starts a fresh order.
+  function pickSide(next) {
+    if (next === side) return;
+    setSide(next); setCompanyId(''); setAmount(''); setCustom(''); setMsg(null);
+  }
+  const refunds = (data.refunds || []).filter((r) => !seen.includes(r.id));
+  function closeRefund(id) {
+    const next = [...seen, id].slice(-50);
+    setSeen(next);
+    try { localStorage.setItem(SEEN_KEY, JSON.stringify(next)); } catch { /* private mode */ }
+  }
+
+  if (game.status === 'finished' && showFinal) {
+    return (
+      <div className="app">
+        <header className="bar">
+          <div className="brand"><Logo /> TRADE<span>WARS</span></div>
+          <button className="btn ghost sm" onClick={onLogout}>Log out</button>
+        </header>
+        <section className="card final">
+          <span className="label">Competition Finished</span>
+          <h1 className="final-h">Congratulations, Mr. Trader!</h1>
+          <p className="muted">All {game.total_rounds} rounds are over. Here is how {team.name} finished.</p>
+          <span className="label">Final portfolio value</span>
+          <b className="big">{fmt(v.total)}</b>
+          <div className="pills center-pills">
+            <span className="pill"><em>Since start</em><Pct v={pct(v.total, v.start)} /><small>{signed(profit)}</small></span>
+            <span className="pill"><em>Cash</em>{fmt(v.cash)}</span>
+            <span className="pill"><em>Shares value</em>{fmt(v.holdingsValue)}</span>
+          </div>
+          <p className="muted small">The organisers will announce the final rankings.</p>
+          <button className="btn gold" onClick={() => setShowFinal(false)}>See my round-by-round results</button>
+        </section>
+      </div>
+    );
   }
 
   const chip = game.round === 0 ? null
@@ -98,6 +147,17 @@ export default function Dashboard({ onLogout }) {
         {ph.key === 'open' ? <Ring remaining={ph.remaining} total={ringTotal} />
           : <div className="ring lg idle"><div className="ring-t small-t">{ph.key === 'finished' ? 'FINAL' : 'STANDBY'}</div></div>}
       </section>
+
+      {refunds.map((r) => (
+        <section className="refund" key={r.id} role="status">
+          <div>
+            <b>{r.company_name} was removed from the market.</b>{' '}
+            Your {r.shares} share{r.shares === 1 ? '' : 's'} were refunded at {fmt(r.price)} each:{' '}
+            <b className="up">+{fmt(r.amount)}</b> added to your cash.
+          </div>
+          <button className="btn ghost sm" onClick={() => closeRefund(r.id)}>OK</button>
+        </section>
+      ))}
 
       {game.headline && (
         <section className="news" key={game.headline}>
@@ -135,7 +195,7 @@ export default function Dashboard({ onLogout }) {
                     <td><b>{r.name}</b><div className="muted small">{r.sector}</div></td>
                     <td className="num"><b>{fmt(r.price)}</b></td>
                     <td className={`num ${r.change > 0 ? 'up' : r.change < 0 ? 'down' : ''}`}>
-                      {r.change > 0 ? '▲' : r.change < 0 ? '▼' : '–'} {Math.abs(r.change).toFixed(1)}%</td>
+                      <span className="chg">{r.change > 0 ? <Arrow dir="up" /> : r.change < 0 ? <Arrow dir="down" /> : '– '}{Math.abs(r.change).toFixed(1)}%</span></td>
                     <td className="num">{r.shares}</td>
                     <td className="num">{fmt(r.value)}</td>
                   </tr>
@@ -148,8 +208,8 @@ export default function Dashboard({ onLogout }) {
         <aside className="ticket card">
           <h2 className="h">Place an order</h2>
           <div className="seg">
-            <button className={side === 'buy' ? 'on buy' : ''} onClick={() => setSide('buy')}>Buy</button>
-            <button className={side === 'sell' ? 'on sell' : ''} onClick={() => setSide('sell')}>Sell</button>
+            <button className={side === 'buy' ? 'on buy' : ''} onClick={() => pickSide('buy')}>Buy</button>
+            <button className={side === 'sell' ? 'on sell' : ''} onClick={() => pickSide('sell')}>Sell</button>
           </div>
           <label>Company
             <select value={companyId} onChange={(e) => setCompanyId(e.target.value)}>
@@ -158,19 +218,22 @@ export default function Dashboard({ onLogout }) {
             </select>
           </label>
           <label>Amount to {side}
-            <input type="number" inputMode="decimal" min="0" value={amount}
-                   onChange={(e) => { setAmount(e.target.value); setCustom(''); }} placeholder="e.g. 100000" />
+            <input type="text" inputMode="decimal" autoComplete="off" value={amount}
+                   onChange={(e) => { setAmount(numericOnly(e.target.value)); setCustom(''); }} placeholder="e.g. 100000" />
           </label>
           <div className="quick">
             {[0.25, 0.5, 1].map((p) => (
               <button key={p} className="btn ghost sm" disabled={!company} onClick={() => { setCustom(''); quick(p); }}>{p === 1 ? 'Max' : `${p * 100}%`}</button>
             ))}
             <div className="pct">
-              <input type="number" min="1" max="100" placeholder="Custom" value={custom} disabled={!company} onChange={onCustom} />
+              <input type="text" inputMode="decimal" autoComplete="off" placeholder="Custom" value={custom} disabled={!company} onChange={onCustom} />
               <span>%</span>
             </div>
           </div>
-          {company && amt > 0 && <p className="muted small">{n >= 1 ? `${side === 'buy' ? 'Buys' : 'Sells'} ${n} whole share${n > 1 ? 's' : ''} for ${fmt(cost)}` : `Less than one share (${fmt(company.price)})`}</p>}
+          {company && amt > 0 && <p className="muted small">{n >= 1
+            ? `${side === 'buy' ? 'Buys' : 'Sells'} ${n} whole share${n > 1 ? 's' : ''} at about ${fmt(fill)} each for about ${fmt(cost)}.`
+            : `Less than one share (${fmt(company.price)})`}</p>}
+          {impact > 0 && <p className="muted small">Prices follow supply and demand: buying pushes a price up, selling pushes it down. Your order fills at the price after its own move.</p>}
           <button className={`btn ${side === 'buy' ? 'teal' : 'red'}`} disabled={!canSubmit} onClick={submit}>{side === 'buy' ? 'Confirm buy' : 'Confirm sell'}</button>
           {!ph.open && <p className="muted small">Orders open when a round is running.</p>}
           <Toast msg={msg} onDone={() => setMsg(null)} />

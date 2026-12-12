@@ -18,6 +18,7 @@ import {
   tradingOpen,
   valueOf,
 } from "./lib";
+import { MAX_IMPACT_PCT } from "./market";
 import { createLogin, ensureGame, setPassword } from "./setup";
 
 // Shortest password an admin can give a team (the login check itself needs at least 8).
@@ -25,12 +26,31 @@ const MIN_TEAM_PASSWORD = 8;
 
 const clean = (s: string | undefined) => (s ?? "").trim();
 
+// Publishes the headline for the next round. Starting a round needs one, and the headline
+// cannot change while a round is still trading.
 export const setHeadline = mutation({
   args: { text: v.optional(v.string()) },
   handler: async (ctx, { text }) => {
     await requireAdmin(ctx);
     const game = await requireGame(ctx);
-    await ctx.db.patch("game", game._id, { headline: text ?? "" });
+    if (tradingOpen(game, Date.now())) {
+      fail(`Round ${game.round} is still running. Publish the next headline after it ends.`);
+    }
+    const headline = clean(text);
+    await ctx.db.patch("game", game._id, { headline, newsReady: headline !== "" });
+  },
+});
+
+// How strongly trades move prices: % per 100,000 traded. 0 turns it off.
+export const setImpact = mutation({
+  args: { pct: v.number() },
+  handler: async (ctx, { pct }) => {
+    await requireAdmin(ctx);
+    if (!Number.isFinite(pct) || pct < 0 || pct > MAX_IMPACT_PCT) {
+      fail(`Enter a price impact from 0 to ${MAX_IMPACT_PCT}`);
+    }
+    const game = await requireGame(ctx);
+    await ctx.db.patch("game", game._id, { impactPct: Math.round(pct * 100) / 100 });
   },
 });
 
@@ -153,6 +173,9 @@ export const removeTeam = mutation({
     for (const r of await ctx.db.query("roundResults").withIndex("by_team_round", (q) => q.eq("teamId", team._id)).collect()) {
       await ctx.db.delete("roundResults", r._id);
     }
+    for (const r of await ctx.db.query("refunds").withIndex("by_team", (q) => q.eq("teamId", team._id)).collect()) {
+      await ctx.db.delete("refunds", r._id);
+    }
     await deleteLogin(ctx, team.userId);
     await ctx.db.delete("teams", team._id);
   },
@@ -178,6 +201,7 @@ export const addCompany = mutation({
       price,
       prevPrice: price,
       startPrice: price,
+      exactPrice: price,
     });
   },
 });
@@ -196,6 +220,7 @@ export const updateCompany = mutation({
 });
 
 // Removing a company refunds every team the current value of its shares first.
+// Each refund is recorded so the team sees a notice at the top of its screen.
 export const deleteCompany = mutation({
   args: { id: v.string() },
   handler: async (ctx, args) => {
@@ -210,10 +235,22 @@ export const deleteCompany = mutation({
       .query("holdings")
       .withIndex("by_company", (q) => q.eq("companyId", company._id))
       .collect();
+    let refundedTeams = 0;
+    let refundedC = 0;
     for (const h of holdings) {
       const team = await ctx.db.get("teams", h.teamId);
       if (team !== null && h.shares > 0) {
-        await ctx.db.patch("teams", team._id, { cash: fromCents(toCents(team.cash) + h.shares * priceC) });
+        const amountC = h.shares * priceC;
+        await ctx.db.patch("teams", team._id, { cash: fromCents(toCents(team.cash) + amountC) });
+        await ctx.db.insert("refunds", {
+          teamId: team._id,
+          companyName: company.name,
+          shares: h.shares,
+          price: fromCents(priceC),
+          amount: fromCents(amountC),
+        });
+        refundedTeams += 1;
+        refundedC += amountC;
       }
       await ctx.db.delete("holdings", h._id);
     }
@@ -223,6 +260,7 @@ export const deleteCompany = mutation({
       .collect();
     for (const t of trades) await ctx.db.delete("trades", t._id);
     await ctx.db.delete("companies", company._id);
+    return { teams: refundedTeams, amount: fromCents(refundedC) };
   },
 });
 
@@ -249,7 +287,7 @@ export const setPrices = mutation({
       const c = companies.find((x) => x._id === p.id);
       if (c === undefined || !(p.price > 0)) continue;
       c.price = checkedPrice(p.price, `The price of ${c.name}`);
-      await ctx.db.patch("companies", c._id, { price: c.price });
+      await ctx.db.patch("companies", c._id, { price: c.price, exactPrice: c.price });
     }
     // Prices set before Round 1 become the starting prices.
     if (game.round === 0) {
@@ -275,15 +313,29 @@ export const startRound = mutation({
       await takeSnapshot(ctx, game.round);
     }
     if (game.round >= game.totalRounds) fail("All rounds are finished");
+    const companies = await ctx.db.query("companies").collect();
     if (game.round === 0) {
-      const companies = await ctx.db.query("companies").collect();
       if (companies.length === 0) fail("Add at least one company before starting Round 1");
       if (companies.some((c) => !(c.price !== null && c.price > 0))) {
         fail("Set a price for every company before starting Round 1");
       }
     }
+    if (game.newsReady !== true || game.headline.trim() === "") {
+      fail(`Publish the headline for Round ${game.round + 1} before starting it`);
+    }
+    // No prices were applied during the break: the "Change" column then counts from the
+    // price at the end of the last round (trades move prices during a round).
+    if (game.round >= 1 && game.baselineRound !== game.round) {
+      for (const c of companies) await ctx.db.patch("companies", c._id, { prevPrice: c.price });
+    }
     const round = game.round + 1;
-    await ctx.db.patch("game", game._id, { round, status: "open", endsAt: now + minutes * 60000 });
+    await ctx.db.patch("game", game._id, {
+      round,
+      status: "open",
+      endsAt: now + minutes * 60000,
+      newsReady: false,
+      baselineRound: game.round,
+    });
     const existing = await ctx.db
       .query("rounds")
       .withIndex("by_round", (q) => q.eq("round", round))
@@ -323,7 +375,7 @@ export const resetGame = mutation({
       await ctx.db.patch("teams", team._id, { cash: game.startingCash });
     }
     for (const c of await ctx.db.query("companies").collect()) {
-      await ctx.db.patch("companies", c._id, { price: null, prevPrice: null, startPrice: null });
+      await ctx.db.patch("companies", c._id, { price: null, prevPrice: null, startPrice: null, exactPrice: undefined });
     }
     await ctx.db.patch("game", game._id, {
       round: 0,
@@ -331,6 +383,7 @@ export const resetGame = mutation({
       headline: "",
       endsAt: null,
       baselineRound: -1,
+      newsReady: false,
     });
   },
 });
@@ -339,7 +392,7 @@ export const resetGame = mutation({
 // (one Convex transaction can only write about 16,000 documents). Whatever is left
 // is deleted by follow-up runs scheduled right away.
 const RESET_BATCH = 4000;
-const RESET_TABLES = ["holdings", "roundResults", "rounds", "trades"] as const;
+const RESET_TABLES = ["holdings", "refunds", "roundResults", "rounds", "trades"] as const;
 
 async function clearGameRows(ctx: MutationCtx) {
   let budget = RESET_BATCH;

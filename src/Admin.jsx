@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { rpc, useLeaderboard } from './backend';
 import { useGame, useNow, useRingTotal } from './useGame';
-import { phase, fmt } from './util';
+import { phase, fmt, numericOnly } from './util';
+import { DEFAULT_IMPACT_PCT, IMPACT_STEP } from '../convex/market';
 import { Ring, Logo, Confirm, Toast } from './ui';
 import { Pct, pct } from './History';
 import Teams from './Teams.jsx';
@@ -16,6 +17,7 @@ export default function Admin({ onLogout }) {
   const board = useLeaderboard(); // live: updates by itself after every trade or price change
   const [msg, setMsg] = useState(null);
   const [ask, setAsk] = useState(null);
+  const [impactText, setImpactText] = useState(null); // null: show the saved value
 
   const ph = data ? phase(data.game, now) : { remaining: 0 };
   const ringTotal = useRingTotal(data ? data.game.round : 0, ph.remaining);
@@ -24,19 +26,36 @@ export default function Admin({ onLogout }) {
   const unpriced = companies.filter((c) => !(Number(c.price) > 0));
   const needPrices = game.round === 0 && (unpriced.length > 0 || companies.length === 0);
   const sectors = [...new Set(companies.map((c) => c.sector))];
+  const nextRound = Math.min(game.round + 1, game.total_rounds);
+  const allDone = game.round >= game.total_rounds && !ph.open;
+  const needNews = !game.news_ready;
+  const impact = game.impact_pct ?? DEFAULT_IMPACT_PCT;
 
+  // okText may be a function of what the server sent back.
   async function call(fn, args, okText) {
-    const { error } = await rpc(fn, args);
+    const { data: res, error } = await rpc(fn, args);
     if (error) setMsg({ type: 'err', text: error.message });
     else {
-      setMsg({ type: 'ok', text: okText }); reload();
+      setMsg({ type: 'ok', text: typeof okText === 'function' ? okText(res) : okText }); reload();
     }
     return !error;
   }
 
+  async function saveImpact() {
+    const pctValue = Number(impactText);
+    if (impactText === null || impactText === '' || !Number.isFinite(pctValue)) return;
+    if (await call('admin_set_impact', { p_pct: pctValue },
+      pctValue > 0 ? `Trades now move prices by ${pctValue}% per ${fmt(IMPACT_STEP)} traded.` : 'Prices now change only when you set them.')) {
+      setImpactText(null);
+    }
+  }
+
   const patch = (c, p) => setEdits((e) => ({ ...e, [c.id]: { ...e[c.id], ...p } }));
   const onPrice = (c, v) => patch(c, { price: v, pct: c.price > 0 && v !== '' && Number(v) > 0 ? ((Number(v) / c.price - 1) * 100).toFixed(1) : '' });
-  const onPct = (c, v) => patch(c, { pct: v, price: c.price > 0 && v !== '' && !isNaN(v) ? (c.price * (1 + Number(v) / 100)).toFixed(2) : '' });
+  const onPct = (c, raw) => {
+    const v = numericOnly(raw, { negative: true });
+    patch(c, { pct: v, price: c.price > 0 && v !== '' && !isNaN(v) ? (c.price * (1 + Number(v) / 100)).toFixed(2) : '' });
+  };
 
   async function applyAll() {
     for (const c of companies) {
@@ -66,7 +85,9 @@ export default function Admin({ onLogout }) {
   function remove(c) {
     setAsk({ title: `Remove ${c.name}?`, cta: 'Remove', danger: true,
       body: 'Every team is refunded the current value of its shares in this company. This cannot be undone.',
-      action: () => call('admin_delete_company', { p_id: c.id }, `${c.name} removed and shares refunded.`) });
+      action: () => call('admin_delete_company', { p_id: c.id }, (r) => r && r.teams > 0
+        ? `${c.name} removed. ${r.teams} team${r.teams === 1 ? '' : 's'} refunded ${fmt(r.amount)} in total; each sees a notice.`
+        : `${c.name} removed. No team held shares in it.`) });
   }
 
   function reset() {
@@ -112,9 +133,9 @@ export default function Admin({ onLogout }) {
               <label className="inline">Minutes
                 <input type="number" min="1" value={minutes} onChange={(e) => setMinutes(Number(e.target.value))} />
               </label>
-              <button className="btn gold grow" disabled={ph.open || game.round >= game.total_rounds || needPrices}
+              <button className="btn gold grow" disabled={ph.open || game.round >= game.total_rounds || needPrices || needNews}
                       onClick={() => call('admin_start_round', { p_minutes: minutes }, `Round ${game.round + 1} started.`)}>
-                Start round {Math.min(game.round + 1, game.total_rounds)}
+                Start round {nextRound}
               </button>
             </div>
             <div className="row">
@@ -122,18 +143,33 @@ export default function Admin({ onLogout }) {
               <button className="btn ghost grow" disabled={game.status !== 'open'} onClick={() => call('admin_close_round', {}, 'Round closed.')}>Close round now</button>
             </div>
             {needPrices && <p className="toast err">{companies.length === 0 ? 'Add at least one company' : `Set a price for ${unpriced.length === 1 ? 'the 1 company' : `all ${unpriced.length} companies`} without one`} before Round 1 can start.</p>}
+            {!ph.open && !allDone && needNews && <p className="toast err">Publish the headline for Round {nextRound} before starting it.</p>}
             {ph.key === 'closed' && game.status === 'open' && <p className="muted small">The round time is up. Press Start to move on, or Close round now to finish it.</p>}
             <p className="muted small">Order: close the round, publish the headline, apply prices, start the next round.</p>
+
+            <h2 className="h">Supply and demand</h2>
+            <p className="muted small">Every trade moves its company's price: buys push it up, sells push it down, and many small trades add up. 0 turns this off, so prices change only when you set them.</p>
+            <div className="row">
+              <label className="inline wide-l">% per {fmt(IMPACT_STEP)} traded
+                <input type="text" inputMode="decimal" value={impactText ?? String(impact)}
+                       onChange={(e) => setImpactText(numericOnly(e.target.value))} />
+              </label>
+              <button className="btn ghost grow" disabled={impactText === null || impactText === '' || Number(impactText) === impact} onClick={saveImpact}>Save</button>
+            </div>
+            <p className="muted small">Now: {impact > 0 ? `a trade of ${fmt(IMPACT_STEP)} moves the price by about ${impact}%.` : 'off.'}</p>
           </section>
 
           <section className="card">
             <h2 className="h">Headline</h2>
             <p className="muted small">Showing now: {game.headline || '(none)'}</p>
-            <textarea rows="3" value={headline} onChange={(e) => setHeadline(e.target.value)} placeholder="Type the headline teams will see…" />
+            {ph.open ? <p className="muted small">Round {game.round} is running. The next headline can be published once it ends.</p>
+              : allDone ? <p className="muted small">All rounds are finished.</p>
+              : <p className={`small ${needNews ? 'down' : 'up'}`}>{needNews ? `Not published yet for Round ${nextRound}.` : `Published for Round ${nextRound}.`}</p>}
+            <textarea rows="3" value={headline} disabled={ph.open} onChange={(e) => setHeadline(e.target.value)} placeholder="Type the headline teams will see…" />
             <div className="row">
-              <button className="btn gold grow" disabled={!headline.trim()}
-                      onClick={async () => { if (await call('admin_set_headline', { p_text: headline.trim() }, 'Headline published.')) setHeadline(''); }}>Publish</button>
-              <button className="btn ghost" onClick={() => call('admin_set_headline', { p_text: '' }, 'Headline cleared.')}>Clear</button>
+              <button className="btn gold grow" disabled={ph.open || !headline.trim()}
+                      onClick={async () => { if (await call('admin_set_headline', { p_text: headline.trim() }, `Headline published for Round ${nextRound}.`)) setHeadline(''); }}>Publish</button>
+              <button className="btn ghost" disabled={ph.open} onClick={() => call('admin_set_headline', { p_text: '' }, 'Headline cleared.')}>Clear</button>
             </div>
             <h2 className="h">Danger zone</h2>
             <button className="btn red" onClick={reset}>Reset whole game</button>
@@ -155,7 +191,7 @@ export default function Admin({ onLogout }) {
                     </td>
                     <td className="num">{fmt(c.price)}</td>
                     <td><input className="in-s num-in" type="number" min="0" step="0.01" value={edits[c.id]?.price ?? ''} onChange={(e) => onPrice(c, e.target.value)} /></td>
-                    <td><input className="in-s num-in" type="number" step="0.1" value={edits[c.id]?.pct ?? ''} onChange={(e) => onPct(c, e.target.value)} /></td>
+                    <td><input className="in-s num-in" type="text" inputMode="decimal" value={edits[c.id]?.pct ?? ''} onChange={(e) => onPct(c, e.target.value)} /></td>
                     <td><button className="btn ghost sm" onClick={() => remove(c)}>Remove</button></td>
                   </tr>
                 ))}

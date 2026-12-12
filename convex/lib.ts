@@ -2,6 +2,7 @@ import { ConvexError } from "convex/values";
 import { getAuthUserId } from "@convex-dev/auth/server";
 import type { Doc, Id } from "./_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
+import { DEFAULT_IMPACT_PCT } from "./market";
 
 // An error whose message the app shows to the user as-is.
 export function fail(message: string): never {
@@ -43,6 +44,8 @@ export const DEFAULT_GAME = {
   startingCash: 1000000,
   baselineRound: -1,
   graceSeconds: 5,
+  newsReady: false,
+  impactPct: DEFAULT_IMPACT_PCT,
 };
 
 // Starting companies (names and sectors only; the admin sets the prices).
@@ -157,6 +160,8 @@ export const gameOut = (g: Omit<Doc<"game">, "_id" | "_creationTime">) => ({
   starting_cash: g.startingCash,
   baseline_round: g.baselineRound,
   grace_seconds: g.graceSeconds,
+  news_ready: g.newsReady === true,
+  impact_pct: g.impactPct ?? DEFAULT_IMPACT_PCT,
 });
 
 export const companyOut = (c: Doc<"companies">) => ({
@@ -166,4 +171,5 @@ export const companyOut = (c: Doc<"companies">) => ({
   price: c.price,
   prev_price: c.prevPrice,
   start_price: c.startPrice,
+  exact_price: c.exactPrice ?? c.price,
 });

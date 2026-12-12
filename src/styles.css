@@ -1,6 +1,6 @@
 :root { color-scheme: dark;
   --bg:#12060a; --panel:#220c0f; --panel2:#2e1215; --line:#51201f; --red:#740a08; --red2:#a3140f;
-  --gold:#ffb800; --gold2:#ffd36b; --teal:#0096ae; --up:#2be0f4; --down:#ff6f61; --ink:#2a0504; --muted:#cfaead;
+  --gold:#ffb800; --gold2:#ffd36b; --teal:#0096ae; --up:#3ddc84; --down:#ff6f61; --ink:#2a0504; --muted:#cfaead;
   --disp:'Geist Serif',Georgia,'Times New Roman',serif; --body:'Geist Serif',Georgia,'Times New Roman',serif; }
 * { box-sizing:border-box; }
 html { scroll-padding-top:env(safe-area-inset-top,0px); }
@@ -40,7 +40,7 @@ input:focus,textarea:focus { outline:2px solid var(--gold); border-color:transpa
 .pip.done { background:var(--gold); color:var(--ink); border-color:var(--gold); } .pip.now { background:var(--teal); border-color:#5be3f5; color:#fff; animation:pulse 1.6s infinite; }
 .chip { display:inline-block; padding:3px 12px; border-radius:99px; font:700 14px var(--disp); letter-spacing:.05em; text-transform:uppercase; background:#14060a; border:1px solid var(--line); }
 .chip.buy { border-color:var(--teal); color:var(--up); } .chip.sell { border-color:var(--down); color:var(--down); } .chip.mix { border-color:var(--gold); color:var(--gold); }
-.ring { position:relative; flex:none; width:120px; height:120px; } .ring.sm { width:76px; height:76px; } .ring svg { transform:rotate(-90deg); width:100%; height:100%; }
+.ring { position:relative; flex:none; width:120px; height:120px; } .ring.sm { width:76px; height:76px; } .ring svg { transform:rotate(-90deg); width:100%; height:100%; overflow:visible; }
 .ring-bg { fill:none; stroke:#14060a; stroke-width:9; } .ring-fg { fill:none; stroke:var(--gold); stroke-width:9; stroke-linecap:round; transition:stroke-dashoffset .3s linear; filter:drop-shadow(0 0 6px #ffb80099); }
 .ring.low .ring-fg { stroke:var(--down); } .ring.low { animation:pulse 1s infinite; }
 .ring-t { position:absolute; inset:0; display:grid; place-items:center; font:700 28px var(--disp); font-variant-numeric:tabular-nums; } .ring.sm .ring-t { font-size:19px; }
@@ -78,7 +78,7 @@ td { padding:8px; border-bottom:1px solid var(--line); vertical-align:middle; } 
 .in-s { padding:6px 8px; font-size:14px; } .in-s.sec { margin-top:4px; font-weight:400; color:var(--muted); } .in-s.num-in { width:92px; } tr.podium td { background:#ffb8000d; }
 @keyframes pulse { 50% { box-shadow:0 0 0 6px #0096ae33; opacity:.85; } } @keyframes float { 50% { transform:translateY(-8px); } }
 @keyframes slide { from { transform:translateY(-12px); opacity:0; } } @keyframes pop { from { transform:scale(.94); opacity:0; } }
-@keyframes fup { 0%,60% { background:#0a4a55; border-color:var(--up); } } @keyframes fdown { 0%,60% { background:#5a1511; border-color:var(--down); } }
+@keyframes fup { 0%,60% { background:#0c4526; border-color:var(--up); } } @keyframes fdown { 0%,60% { background:#5a1511; border-color:var(--down); } }
 @media (max-width:900px) { .layout,.admin-grid { grid-template-columns:1fr; } .score { grid-template-columns:1fr 1fr; } .score-main { grid-column:1/-1; } .ticket { position:static; } .ring { width:96px; height:96px; } .ring-t { font-size:22px; } }
 @media (prefers-reduced-motion:reduce) { * { animation:none !important; transition:none !important; } }
 
@@ -131,3 +131,26 @@ select { text-overflow:ellipsis; }
 .pw { position:relative; } .pw input { padding-right:46px; }
 .eye { position:absolute; right:4px; top:50%; transform:translateY(-50%); width:38px; height:38px; display:grid; place-items:center; background:transparent; border:0; border-radius:8px; color:var(--muted); cursor:pointer; }
 .eye:hover { color:var(--gold); } .eye:focus-visible { outline:2px solid var(--gold); }
+
+/* Up/down arrows: one icon size for both, whatever the font */
+.chg { display:inline-flex; align-items:center; gap:4px; white-space:nowrap; }
+.arr { width:.72em; height:.72em; flex:none; }
+
+/* Round-by-round chart with labels */
+.chart { margin:0 0 12px; max-width:760px; } .chart figcaption { margin-bottom:6px; }
+.chart svg { width:100%; height:auto; display:block; background:#14060a; border:1px solid var(--line); border-radius:10px; }
+.chart .grid { stroke:var(--line); stroke-width:1; } .chart .base { stroke:var(--muted); stroke-width:1.2; stroke-dasharray:5 5; opacity:.7; }
+.chart .ax { fill:var(--muted); font:600 12px var(--body); } .chart .ax.title { font-size:11px; letter-spacing:.1em; text-transform:uppercase; }
+.chart .val { fill:#fff; font:700 12.5px var(--body); paint-order:stroke; stroke:#14060a; stroke-width:4px; }
+.chart .pt { fill:var(--gold); stroke:#14060a; stroke-width:2; } .chart .pt.up { fill:var(--up); } .chart .pt.down { fill:var(--down); }
+
+/* Refund notice when the admin removes a company */
+.refund { display:flex; gap:12px; align-items:center; justify-content:space-between; margin-bottom:12px; background:#0c2e1b; border:1px solid var(--up); border-radius:14px; padding:12px 14px; animation:slide .5s ease-out; font-size:15px; }
+.refund .btn { flex:none; }
+
+/* Competition finished screen */
+.final { text-align:center; display:flex; flex-direction:column; align-items:center; gap:10px; padding:36px 20px; border-color:var(--gold); box-shadow:0 0 0 1px var(--gold),0 0 40px #ffb80033; }
+.final-h { font:700 clamp(30px,6vw,48px)/1.1 var(--disp); color:var(--gold); margin:4px 0; }
+.final .btn { max-width:360px; margin-top:8px; } .center-pills { justify-content:center; margin-bottom:6px; }
+label.inline.wide-l { width:170px; }
+textarea:disabled { opacity:.5; cursor:not-allowed; }

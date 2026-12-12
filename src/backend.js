@@ -26,6 +26,7 @@ const CALLS = {
   place_order: ['mutation', api.trading.placeOrder, (a) => ({ companyId: String(a.p_company), side: a.p_side, amount: a.p_amount })],
   admin_set_headline: ['mutation', api.admin.setHeadline, (a) => ({ text: a.p_text })],
   admin_extend_round: ['mutation', api.admin.extendRound, (a) => ({ minutes: a.p_minutes })],
+  admin_set_impact: ['mutation', api.admin.setImpact, (a) => ({ pct: a.p_pct })],
   admin_start_round: ['mutation', api.admin.startRound, (a) => ({ minutes: a.p_minutes })],
   admin_close_round: ['mutation', api.admin.closeRound, () => ({})],
   admin_set_prices: ['mutation', api.admin.setPrices, (a) => ({ prices: a.p.map((x) => ({ id: String(x.id), price: x.price })) })],
@@ -105,7 +106,7 @@ export function useGameData(isTeam) {
   const mine = useQuery(api.game.myTeam, isTeam ? {} : 'skip');
   let data = null;
   if (state && (!isTeam || mine)) {
-    data = { ...state, team: null, holdings: [], trades: [], rounds: [], results: [], ...(isTeam ? mine : {}) };
+    data = { ...state, team: null, holdings: [], trades: [], rounds: [], results: [], refunds: [], ...(isTeam ? mine : {}) };
   }
   return { data, error: '', reload: () => {}, offset };
 }
@@ -177,11 +178,11 @@ function useDemoData(isTeam) {
   const load = useCallback(async () => {
     const q = (t) => demoClient.from(t).select('*');
     const [game, companies] = await Promise.all([q('game_state'), q('companies')]);
-    let extra = { team: null, holdings: [], trades: [], rounds: [], results: [] };
+    let extra = { team: null, holdings: [], trades: [], rounds: [], results: [], refunds: [] };
     if (isTeam) {
-      const [team, holdings, trades, rounds, results] = await Promise.all(
-        ['teams', 'holdings', 'trades', 'rounds', 'round_results'].map(q));
-      extra = { team: team.data, holdings: holdings.data, trades: trades.data, rounds: rounds.data, results: results.data };
+      const [team, holdings, trades, rounds, results, refunds] = await Promise.all(
+        ['teams', 'holdings', 'trades', 'rounds', 'round_results', 'refunds'].map(q));
+      extra = { team: team.data, holdings: holdings.data, trades: trades.data, rounds: rounds.data, results: results.data, refunds: refunds.data };
     }
     // Copies, so React sees every change in the in-memory demo state.
     setData(structuredClone({ game: game.data, companies: companies.data, ...extra }));

@@ -1,9 +1,9 @@
 import { fmt } from './util';
-import { Spark } from './ui';
+import { Arrow, ValueChart } from './ui';
 
 export const pct = (a, b) => (b > 0 && a != null ? (a / b - 1) * 100 : null);
 export const Pct = ({ v }) => v == null ? <span className="muted">–</span> : (
-  <span className={v > 0 ? 'up' : v < 0 ? 'down' : ''}>{v > 0 ? '▲ +' : v < 0 ? '▼ ' : ''}{v.toFixed(1)}%</span>
+  <span className={`chg ${v > 0 ? 'up' : v < 0 ? 'down' : ''}`}>{v > 0 ? <><Arrow dir="up" />+</> : v < 0 ? <Arrow dir="down" /> : ''}{v.toFixed(1)}%</span>
 );
 
 export default function History({ game, rounds, results, trades, total, start }) {
@@ -23,11 +23,12 @@ export default function History({ game, rounds, results, trades, total, start })
     });
   }
   if (rows.length === 0) return null;
-  const points = [start, ...rows.map((x) => x.value).filter((v) => v != null)];
+  const points = [{ label: 'Start', value: start },
+    ...rows.filter((x) => x.value != null).map((x) => ({ label: `R${x.r}`, value: x.value, live: x.isLive }))];
   return (
     <section className="card hist">
       <h2 className="h">Round by round</h2>
-      <Spark points={points} />
+      <ValueChart points={points} />
       <div className="scroll">
         <table>
           <thead><tr><th>Round</th><th>Market news</th><th>Your moves</th><th>Value</th><th>Round change</th><th>Since start</th></tr></thead>
